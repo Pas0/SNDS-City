@@ -31,3 +31,39 @@
 - 11 niveaux, grimoire exportable, 9 corrections de fond sur le concept d'origine
   (dont `SOR_MOD = 9` pour le décès, `BEN_RNG_GEM`, `DCD_CIM_COD`, `GRG_GHM` ≠ `GRG_GHS_NUM`,
   la géographie PMSI qui n'est pas de l'INSEE).
+
+## 0.5.0 — correctifs de documentation
+
+Vérifications faites sur la documentation du SNDS avant la préparation des supports de
+formation. Neuf affirmations du jeu étaient fausses ou inventées.
+
+### Corrigé — nomenclature des prestations
+- `PRS_NAT_REF 1211` était présenté comme un soin dentaire : c'est une **visite cotée V**.
+- `PRS_NAT_REF 3111` était utilisé pour la biologie : c'est un **acte infirmier (AMI)**.
+- Pharmacie : `3311` → **`3313`** (pharmacie à 65 %, PH7).
+- `1111` est la **consultation cotée C** ; la consultation de médecine générale est `1110`.
+- Ajout de `3122` (kinésithérapie), du référentiel `IR_NAT_V`, et de la subtilité
+  `BSE_PRS_NAT` / `CPL_PRS_NAT`.
+- Les soins dentaires alimentent désormais `ER_CAM_F` (CCAM dentaire depuis 2014).
+- Nouvelle carte **« Nomenclatures employées »** dans City : le jeu indique lui-même quels
+  codes sont relevés dans la documentation et lesquels sont illustratifs.
+
+### Corrigé — SMR (ex-SSR)
+- `SEM_ANN` était inventé → **`MOI_ANN`**, avec le filtre `RIGHT(MOI_ANN, 4) = annee`.
+- Clé du séjour : **`ETA_NUM` + `RHA_NUM`**, semaine numérotée par `RHS_NUM`.
+- **Il n'y a pas de diagnostic principal en SMR** : c'est la manifestation morbide
+  principale `MOR_PRP`, avec `ETL_AFF` pour l'affection étiologique. Nouvel item de tri.
+- `GME_COD` retiré (inventé) ; la CCAM existe aussi en SMR, dans `T_SSRaaA`.
+
+### Corrigé — HAD
+- `CHEV_MCO` était une **colonne inventée**. Le chevauchement ne se lit nulle part : il se
+  calcule. Nouvelle ligne du panneau de l'analyste, « journées d'hospitalisation », qui
+  oppose la somme naïve à l'union des intervalles.
+- `HAD_SOI_DTD` / `HAD_SOI_DTF` n'existent pas : les dates sont **`EXE_SOI_DTD` /
+  `EXE_SOI_DTF` dans `T_HADaaC`**, la table de chaînage. City génère cette 12ᵉ table.
+- Clé HAD : **`ETA_NUM_EPMSI` + `RHAD_NUM`**, pas `ETA_NUM`. `DGN_PAL` existe bien.
+- `T_HADaaGRP` retiré (non vérifié).
+
+### Changé
+- `pickPZ()` classe les résidents par **couverture** (nombre de tables différentes) avant
+  le volume : un dossier exporté permet ainsi de bâtir 4 à 6 épreuves au lieu de 2.

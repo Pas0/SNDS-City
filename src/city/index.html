@@ -330,22 +330,22 @@ const TYPES={
       d:"Consultation de généraliste. Nomenclature NGAP, décrite directement dans la table pivot."},
  PHA:{l:"PHARMACIE",   cost:25000,  run:90,  c:"#a9cdf2",c2:"#7ba2c9",i:"💊",tbl:"ER_PHA_F · PHA_PRS_C13",
       d:"Délivrance de médicaments. Table affinée reliée à ER_PRS_F par les clés de flux."},
- LAB:{l:"BIO LAB",     cost:40000,  run:140, c:"#9b59b6",c2:"#78428e",i:"🔬",tbl:"ER_BIO_F · NABM",
+ LAB:{l:"BIO LAB",     cost:40000,  run:140, c:"#9b59b6",c2:"#78428e",i:"🔬",tbl:"ER_BIO_F · BIO_PRS_IDE (NABM)",
       d:"Analyses de biologie. Le SNDS voit l'acte remboursé, jamais le résultat."},
  IMG:{l:"IMAGERIE",    cost:120000, run:400, c:"#4a6076",c2:"#334556",i:"☢️",tbl:"ER_CAM_F · CCAM",
       d:"Actes techniques CCAM. Sensible au parcours de soins coordonné."},
- DEN:{l:"DENTISTE",    cost:25000,  run:90,  c:"#e3e8ee",c2:"#b9c0c9",i:"🦷",tbl:"ER_PRS_F · NGAP dentaire",
-      d:"Soins dentaires. Base de remboursement souvent très inférieure au prix payé."},
+ DEN:{l:"DENTISTE",    cost:25000,  run:90,  c:"#e3e8ee",c2:"#b9c0c9",i:"🦷",tbl:"ER_CAM_F · CCAM dentaire",
+      d:"Soins dentaires : codés en CCAM depuis 2014, pas en NGAP. Base de remboursement souvent très inférieure au prix payé."},
  VAC:{l:"VACCINATION", cost:20000,  run:70,  c:"#2ec4c2",c2:"#1d9694",i:"💉",tbl:"ER_PRS_F · PRS_NAT_REF 1331",
       d:"Centre de vaccination. Réduit la circulation du virus hivernal."},
  MAT:{l:"MATERNITÉ",   cost:200000, run:900, c:"#f08fb0",c2:"#c96f8d",i:"👶",tbl:"T_MCOaaB · GHM 14Z08Z",
       d:"Accouchements. Crée de nouveaux bénéficiaires dans IR_BEN_R."},
  HOP:{l:"HÔPITAL",     cost:400000, run:2200,c:"#9ec8f0",c2:"#6f9cc4",i:"🏥",tbl:"T_MCOaaB / T_MCOaaD",
       d:"Court séjour. Produit un RSA par séjour, avec GHM, diagnostic principal et mode de sortie."},
- SMR:{l:"SMR",         cost:180000, run:700, c:"#7fc8a9",c2:"#4f957a",i:"🏝️",tbl:"T_SSRaaB · GRG_GME",
-      d:"Soins médicaux et de réadaptation (ex-SSR). Une ligne par SEMAINE, pas par séjour."},
- HAD:{l:"HAD",         cost:100000, run:450, c:"#c4a77d",c2:"#977c55",i:"🏘️",tbl:"T_HADaaB · GHT_NUM",
-      d:"Hospitalisation à domicile. Peut chevaucher un séjour MCO — ce qui est interdit."},
+ SMR:{l:"SMR",         cost:180000, run:700, c:"#7fc8a9",c2:"#4f957a",i:"🏝️",tbl:"T_SSRaaB · RHA_NUM + RHS_NUM",
+      d:"Soins médicaux et de réadaptation (ex-SSR). Une ligne par SEMAINE (RHS). On n'y parle pas de diagnostic principal mais de manifestation morbide principale, MOR_PRP."},
+ HAD:{l:"HAD",         cost:100000, run:450, c:"#c4a77d",c2:"#977c55",i:"🏘️",tbl:"T_HADaaB / T_HADaaC",
+      d:"Hospitalisation à domicile. Les dates sont dans T_HADaaC, pas dans la partie fixe du RAPSS. Peut chevaucher un séjour MCO — ce qui est interdit."},
  EHP:{l:"EHPAD",       cost:150000, run:600, c:"#d8c7a1",c2:"#a99874",i:"🛏️",tbl:"IR_BEN_R · forte consommation",
       d:"Résidence pour personnes âgées. Attire les seniors et concentre la dépense."},
  PIS:{l:"PISCINE",     cost:60000,  run:200, c:"#3498db",c2:"#2176ab",i:"🏊",tbl:"aucune ligne",
@@ -355,17 +355,34 @@ const TYPES={
 };
 const BUILDABLE=["DOC","PHA","LAB","IMG","DEN","VAC","MAT","HOP","SMR","HAD","EHP","PIS"];
 
+/* Natures de prestation (PS5, variable PRS_NAT_REF de ER_PRS_F).
+   ok:1 = code relevé dans la documentation du SNDS.
+   ok:0 = code ILLUSTRATIF, de forme plausible mais non vérifié : le jeu l'affiche comme tel.
+   Référentiel réel : IR_NAT_V (PRS_NAT en PS5, PRS_NAT_CB2 en B2). */
+const NOMEN={
+ 1111:{l:"Consultation cotée C",ok:1},
+ 1110:{l:"Consultation de médecine générale (G)",ok:1},
+ 1211:{l:"Visite cotée V",ok:1},
+ 3111:{l:"Acte infirmier (AMI)",ok:1},
+ 3122:{l:"Acte de kinésithérapie (AMK)",ok:1},
+ 3313:{l:"Pharmacie à 65 % (PH7)",ok:1},
+ 4111:{l:"Biologie",ok:0},
+ 4211:{l:"Imagerie",ok:0},
+ 4311:{l:"Vaccination",ok:0},
+ 4411:{l:"Soins dentaires",ok:0}
+};
+
 /* ====================== ÉTAT ====================== */
 const G={
  tables:{IR_BEN_R:[],ER_PRS_F:[],ER_PHA_F:[],ER_BIO_F:[],ER_CAM_F:[],
-         T_MCOaaB:[],T_MCOaaD:[],T_SSRaaB:[],T_HADaaB:[],IR_IMB_R:[],KI_CCI_R:[]},
+         T_MCOaaB:[],T_MCOaaD:[],T_SSRaaB:[],T_HADaaB:[],T_HADaaC:[],IR_IMB_R:[],KI_CCI_R:[]},
  build:[],people:[],cars:[],souls:[],graves:[],parts:[],decor:[],
  budget:2000000,remb:0,run:0,cotis:0,
  date:new Date(2019,2,21),season:"N",frame:0,speed:1,running:false,
  pol:{parcours:true,vaccin:false,c2s:true,depistage:false},
  ev:null,evT:0,hero:null,keys:{},mode:null,sel:null,
  hist:[],month:-1,access:100,needs:0,needsOK:0,target:40,
- flx:{dis:0,ord:0}
+ flx:{dis:0,ord:0,rha:0,had:0}
 };
 const R=n=>Math.floor(Math.random()*n);
 const HEX=n=>{let s="";for(let i=0;i<n;i++)s+="0123456789ABCDEF"[R(16)];return s;};
@@ -471,40 +488,50 @@ class P{
     if(t==="PIS"){
       if(Math.random()<.004){emo(this.x,this.y,"🫧");log("⚠️ Noyade — DCD_CIM_COD W65","#ef5f7b");this.die(5,"W65");return;}
       emo(this.x,this.y,"🏊");return;}
-    if(t==="VAC"){emo(this.x,this.y,"💉");this.vac=true;this.prs(1331,1,0,0);return;}
-    if(t==="LAB"){emo(this.x,this.y,"🔬");this.prs(3111,99,15.08,15.08,"ER_BIO_F",
+    if(t==="VAC"){emo(this.x,this.y,"💉");this.vac=true;this.prs(4311,1,0,0);return;}
+    if(t==="LAB"){emo(this.x,this.y,"🔬");this.prs(4111,99,15.08,15.08,"ER_BIO_F",
       {BIO_PRS_IDE:["0552","1208","0592","1610"][R(4)],BIO_ACT_QSN:1+R(3)});return;}
-    if(t==="DEN"){emo(this.x,this.y,"🦷");this.prs(1211,19,23.00,33.74);return;}
-    if(t==="EHP"){emo(this.x,this.y,"🛏️");this.prs(1111,1,18.55,26.50);
+    if(t==="DEN"){emo(this.x,this.y,"🦷");
+      this.prs(4411,19,23.00,33.74,"ER_CAM_F",{CAM_PRS_IDE:["HBJA001","HBMD038","HBLD038"][R(3)],CAM_ACT_QTE:1});return;}
+    if(t==="EHP"){emo(this.x,this.y,"🛏️");this.prs(1211,1,18.55,26.50);
       if(!this.ald&&Math.random()<.12)this.openALD("F03");return;}
-    if(t==="DOC"){emo(this.x,this.y,"🩺");this.presc=true;this.prs(1111,1,18.55,26.50);
-      if(G.pol.depistage&&this.age>50&&Math.random()<.3)this.prs(3111,99,15.08,15.08,"ER_BIO_F",{BIO_PRS_IDE:"0592",BIO_ACT_QSN:1});
+    if(t==="DOC"){emo(this.x,this.y,"🩺");this.presc=true;
+      // visite à domicile pour les plus âgés : nature de prestation différente de la consultation
+      this.prs(this.age>75&&Math.random()<.35?1211:1111,1,18.55,26.50);
+      if(G.pol.depistage&&this.age>50&&Math.random()<.3)this.prs(4111,99,15.08,15.08,"ER_BIO_F",{BIO_PRS_IDE:"0592",BIO_ACT_QSN:1});
       if(Math.random()<.6&&has("PHA"))setTimeout(()=>{if(G.running&&this.st!=="DEAD")this.want("PHA");},900);
       return;}
     if(t==="PHA"){emo(this.x,this.y,"💊");
       const mnt=this.cmu?31.5:29.25;this.presc=false;
-      this.prs(3311,0,mnt,45.00,"ER_PHA_F",
+      this.prs(3313,0,mnt,45.00,"ER_PHA_F",
         {PHA_PRS_C13:"340093"+String(1000000+R(8999999)),PHA_ACT_QSN:1+R(2),PHA_ATC_CLA:["N02BE","J01CA","A02BC","B01AF"][R(4)]});
       return;}
     if(t==="IMG"){emo(this.x,this.y,"☢️");
       const ok=this.presc||!G.pol.parcours;
       if(!ok)log("Hors parcours coordonné — remboursement minoré","#ef5f7b");
-      this.prs(3411,6,ok?48:20,80,"ER_CAM_F",{CAM_PRS_IDE:["ZBQK002","ACQN003","ZCQM002"][R(3)],CAM_ACT_QTE:1});
+      this.prs(4211,6,ok?48:20,80,"ER_CAM_F",{CAM_PRS_IDE:["ZBQK002","ACQN003","ZCQM002"][R(3)],CAM_ACT_QTE:1});
       this.presc=false;return;}
     if(t==="MAT"||t==="HOP"){this.sejour(t==="MAT",hp||forced);return;}
     if(t==="SMR"){
       emo(this.x,this.y,"🏝️");
       const wk=Math.ceil((G.date-new Date(G.date.getFullYear(),0,1))/6048e5);
-      T("T_SSRaaB").push({ETA_NUM:ETA,BEN_NIR_PSA:this.id,SEM_ANN:G.date.getFullYear()+"-S"+String(wk).padStart(2,"0"),
-        GRG_GME:Math.random()<.05?"9099Z1":"0802A"+(1+R(3)),TYP_GEN_RHA:Math.random()<.06?"1":"0",
-        CSARR_NBR:2+R(9),JOU_PRE:3+R(5)});
+      if(!this.rha)this.rha=++G.flx.rha+600;
+      this.rhs=(this.rhs||0)+1;
+      T("T_SSRaaB").push({ETA_NUM:ETA,RHA_NUM:this.rha,RHS_NUM:this.rhs,
+        MOI_ANN:String(G.date.getMonth()+1).padStart(2,"0")+G.date.getFullYear(),
+        NUM_SEM_RHS:wk,MOR_PRP:["M545","I500","S720"][R(3)],ETL_AFF:["I219","M169",""][R(3)],
+        HOS_TYP_UM:Math.random()<.75?1:2,
+        GRG_GME:Math.random()<.05?"9099Z1":"0802A"+(1+R(3)),TYP_GEN_RHA:Math.random()<.06?"1":"0"});
       G.remb+=560;G.budget-=560;this.smr--;return;}
     if(t==="HAD"){
       emo(this.x,this.y,"🏘️");
-      const d1=ADD(G.date,-R(4)), d2=ADD(G.date,4+R(10));
-      T("T_HADaaB").push({ETA_NUM:ETA,BEN_NIR_PSA:this.id,HAD_SOI_DTD:FD(d1),HAD_SOI_DTF:FD(d2),
-        GHT_NUM:Math.random()<.06?"99":String(10+R(20)),MPP_COD:["04","09","06"][R(3)],
-        CHEV_MCO:(this.mcoEnd&&d1<this.mcoEnd)?1:0});
+      const d1=ADD(G.date,-R(4)), d2=ADD(G.date,4+R(10)), rhad=++G.flx.had+400;
+      // La partie fixe du RAPSS ne porte pas les dates : elles sont dans la table de chaînage.
+      T("T_HADaaB").push({ETA_NUM_EPMSI:ETA,RHAD_NUM:rhad,BEN_NIR_PSA:this.id,
+        DGN_PAL:["Z515","L893","C349"][R(3)],MPP_COD:["04","09","06"][R(3)],
+        GHT_NUM:Math.random()<.06?"99":String(10+R(20))});
+      T("T_HADaaC").push({ETA_NUM_EPMSI:ETA,RHAD_NUM:rhad,NIR_ANO_17:"A"+this.id,
+        EXE_SOI_DTD:FD(d1),EXE_SOI_DTF:FD(d2)});
       G.remb+=1900;G.budget-=1900;this.had--;return;}
   }
   openALD(dp){
@@ -548,7 +575,7 @@ class P{
     if(G.season==="S"&&this.age>65&&!this.inf&&Math.random()<heat)this.infect("T670");
     if(this.inf){this.it--;if(this.it<=0)this.inf=false;
       if(this.vir==="J111")G.people.forEach(o=>{if(o!==this&&!o.inf&&o.vis&&Math.abs(o.x-this.x)<22&&Math.abs(o.y-this.y)<22&&Math.random()<.05)o.infect("J111");});}
-    if(G.pol.vaccin&&!this.vac&&!this.inf&&Math.random()<.0025){this.vac=true;this.prs(1331,1,0,0);emo(this.x,this.y,"💉");}
+    if(G.pol.vaccin&&!this.vac&&!this.inf&&Math.random()<.0025){this.vac=true;this.prs(4311,1,0,0);emo(this.x,this.y,"💉");}
     if(this.hero){
       if(this.st==="BUSY"){this.at--;if(this.at<=0){this.st="IDLE";this.y+=30;}return;}
       let dx=0,dy=0,k=G.keys;
@@ -980,7 +1007,7 @@ const Q=[
   f:{t:"IR_IMB_R — les exonérations du ticket modérateur",h:"La table des ALD, mais pas seulement : <code>IMB_ETM_NAT</code> distingue les ALD (41, 43, 45) des accidents du travail, maladies professionnelles, invalidité et 6ᵉ mois de grossesse. <b><code>IMB_ALD_DTF = '1600-01-01'</code> n'est pas une date</b> : c'est la valeur manquante du SNDS, et elle signifie « exonération toujours en cours ». <code>MED_MTF_COD</code> est codé en CIM-10 sur <b>3 caractères seulement</b> : une requête sur <code>E11.9</code> ne trouvera jamais rien ici."}},
  {t:"Construire l'aval",g:"Construire un SMR et une HAD, puis produire 15 lignes T_SSRaaB et 8 lignes T_HADaaB",max:23,
   p:()=>Math.min(15,T("T_SSRaaB").length)+Math.min(8,T("T_HADaaB").length),gain:220000,
-  f:{t:"SMR et HAD — deux autres horloges",h:"En <b>SMR</b> (l'ex-SSR), l'unité de recueil n'est pas le séjour mais la <b>semaine</b> : un séjour de huit semaines fait huit lignes. Les actes de rééducation sont codés en <b>CSARR</b>, pas en CCAM, et le groupage produit un <code>GRG_GME</code>, pas un GHM. En <b>HAD</b>, le patient est chez lui mais c'est une hospitalisation complète : elle ne peut pas chevaucher un séjour MCO. Regardez la colonne <code>CHEV_MCO</code> dans le visionneur — chaque 1 est une journée comptée deux fois."}},
+  f:{t:"SMR et HAD — deux autres horloges",h:"En <b>SMR</b> (l'ex-SSR), l'unité de recueil n'est pas le séjour mais la <b>semaine</b> : un séjour de huit semaines fait huit lignes. Les actes de rééducation sont codés en <b>CSARR</b>, pas en CCAM, et le groupage produit un <code>GRG_GME</code>, pas un GHM. En <b>HAD</b>, le patient est chez lui mais c'est une hospitalisation complète : elle ne peut pas chevaucher un séjour MCO. Et la partie fixe du RAPSS (<code>T_HADaaB</code>) <b>ne porte pas les dates</b> : elles sont dans la table de chaînage <code>T_HADaaC</code>, en <code>EXE_SOI_DTD</code> et <code>EXE_SOI_DTF</code>. Le chevauchement ne se lit donc dans aucune colonne : il se <b>calcule</b> en croisant ces dates avec celles des séjours MCO. Le panneau de l'analyste le fait pour vous, dernière ligne."}},
  {t:"Ouvrir le registre des ombres",g:"Enregistrer 8 décès dans KI_CCI_R",max:8,
   p:()=>T("KI_CCI_R").length,gain:140000,
   f:{t:"KI_CCI_R — la cause initiale",h:"<code>DCD_CIM_COD</code> porte la <b>cause initiale</b> : la maladie ou le traumatisme qui a déclenché la séquence, pas ce qui a tué. <code>R99</code> signifie cause indéterminée, et ces décès sont réels — les exclure tronque le dénominateur. <b>Comparez maintenant le nombre de lignes de KI_CCI_R et le nombre de <code>SOR_MOD = 9</code> dans T_MCOaaB</b> : l'écart, ce sont les morts à domicile, à la piscine et sur la route. Compter les décès dans le seul PMSI ne compte que les morts à l'hôpital."}},
@@ -1080,6 +1107,13 @@ function cityHTML(){return `
    </div>
    <div id="x-out"></div>
  </div>
+
+ <div class="card">
+   <h3>📑 NOMENCLATURES EMPLOYÉES</h3>
+   <p style="font-size:13px;color:var(--dim);margin:0 0 10px">Un jeu qui enseigne les noms de variables doit dire lesquels il a vérifiés. Les codes <b>relevés dans la documentation du SNDS</b> sont marqués comme tels ; les autres ont une forme plausible mais n'ont pas été recoupés, et ne doivent pas être recopiés dans une vraie requête. Les codes CIP, CCAM et NABM affichés par le jeu sont <b>tous factices</b>.</p>
+   <div class="tscroll"><table class="data" id="nomen"></table></div>
+   <div class="hint">Le référentiel réel des natures de prestation est <code>IR_NAT_V</code> : <code>PRS_NAT</code> en norme PS5, <code>PRS_NAT_CB2</code> en norme B2. Et pour cibler une nature précise, la condition porte sur <code>BSE_PRS_NAT</code> <b>ou</b> <code>CPL_PRS_NAT</code>, pas seulement sur <code>PRS_NAT_REF</code>.</div>
+ </div>
 </div>`;}
 
 /* ====================== PANNEAUX ====================== */
@@ -1113,7 +1147,30 @@ function refreshPanels(){
   $$("k-bud").textContent=EUR(G.budget);
   $$("s-lines").textContent=nLines().toLocaleString("fr-FR");
   $$("s-pop").textContent=pop;
-  analyse();quest();palette();
+  analyse();quest();palette();nomen();
+}
+function nomen(){
+  const n=document.getElementById("nomen");if(!n)return;
+  const vu={};T("ER_PRS_F").forEach(r=>{vu[r.PRS_NAT_REF]=(vu[r.PRS_NAT_REF]||0)+1;});
+  n.innerHTML=`<thead><tr><th>PRS_NAT_REF</th><th>Libellé</th><th>Statut</th><th>Lignes produites</th></tr></thead><tbody>`+
+    Object.keys(NOMEN).map(k=>`<tr><td style="color:#f7b733">${k}</td><td style="white-space:normal">${NOMEN[k].l}</td>
+      <td style="color:${NOMEN[k].ok?"#55cf84":"#ef5f7b"}">${NOMEN[k].ok?"vérifié dans la doc":"illustratif, non vérifié"}</td>
+      <td>${(vu[k]||0).toLocaleString("fr-FR")}</td></tr>`).join("")+`</tbody>`;
+}
+/* Journées d'hospitalisation : somme naïve, puis union des intervalles.
+   L'écart, ce sont les journées comptées deux fois — surtout entre MCO et HAD.
+   Ce n'est PAS une colonne du SNDS : il faut la calculer depuis les dates. */
+function jours(){
+  const iv=[];let naif=0;
+  T("T_MCOaaB").forEach(m=>{const a=Date.parse(m.ENT_DAT)/864e5,n=+m.SEJ_NBJ||0;
+    if(!isNaN(a)){iv.push([a,a+n]);naif+=n;}});
+  T("T_HADaaC").forEach(h=>{const a=Date.parse(h.EXE_SOI_DTD)/864e5,b=Date.parse(h.EXE_SOI_DTF)/864e5;
+    if(!isNaN(a)&&!isNaN(b)&&b>=a){iv.push([a,b]);naif+=b-a;}});
+  iv.sort((x,y)=>x[0]-y[0]);
+  let u=0,s=null,e=null;
+  iv.forEach(([a,b])=>{if(s===null){s=a;e=b;}else if(a<=e)e=Math.max(e,b);else{u+=e-s;s=a;e=b;}});
+  if(s!==null)u+=e-s;
+  return [Math.round(naif),Math.round(u)];
 }
 function analyse(){
   const B0=T("IR_BEN_R"),B1=filt("IR_BEN_R",B0);
@@ -1130,7 +1187,9 @@ function analyse(){
    ["Séjours MCO","COUNT(*) T_MCOaaB",M0.length,FILTRES.T_MCOaaB.d,M1.length],
    ["Semaines SMR","COUNT(*) T_SSRaaB",S0.length,FILTRES.T_SSRaaB.d,S1.length],
    ["ALD","COUNT(*) IR_IMB_R",I0.length,FILTRES.IR_IMB_R.d,I1.length],
-   ["Décès","COUNT(*) KI_CCI_R",T("KI_CCI_R").length,"décès vus par le seul PMSI (SOR_MOD = 9)",M0.filter(m=>m.SOR_MOD===9).length]
+   ["Décès","COUNT(*) KI_CCI_R",T("KI_CCI_R").length,"décès vus par le seul PMSI (SOR_MOD = 9)",M0.filter(m=>m.SOR_MOD===9).length],
+   ["Journées d'hospitalisation","somme des SEJ_NBJ et des durées HAD",jours()[0],
+    "après fusion des intervalles qui se recouvrent",jours()[1]]
   ];
   document.getElementById("anal").innerHTML=
    `<thead><tr><th>Indicateur</th><th>Requête naïve</th><th>Brut</th><th>Filtres recommandés</th><th>Filtré</th><th>Écart</th></tr></thead><tbody>`+
@@ -1271,17 +1330,23 @@ function explore(){
 }
 
 /* ====================== DOSSIER PATIENT ZÉRO ====================== */
+/* Choix du Patient Zéro exporté. On privilégie la COUVERTURE — le nombre de tables
+   différentes où le patient apparaît — avant le volume : un dossier qui ne contient que
+   des séjours MCO ne permet de bâtir que deux épreuves au Cabinet d'Analyse. */
 function pickPZ(){
-  const sc=new Map(),add=(id,n)=>{if(id)sc.set(id,(sc.get(id)||0)+n);};
-  T("ER_PRS_F").forEach(r=>add(r.BEN_NIR_PSA,1));
-  T("ER_PHA_F").forEach(r=>add(r.BEN_NIR_PSA,2));
-  T("ER_BIO_F").forEach(r=>add(r.BEN_NIR_PSA,2));
-  T("ER_CAM_F").forEach(r=>add(r.BEN_NIR_PSA,2));
-  T("T_MCOaaB").forEach(r=>add(r.BEN_NIR_PSA,7));
-  T("T_SSRaaB").forEach(r=>add(r.BEN_NIR_PSA,5));
-  T("T_HADaaB").forEach(r=>add(r.BEN_NIR_PSA,5));
-  T("IR_IMB_R").forEach(r=>add(r.BEN_NIR_PSA,6));
-  let best=null,bv=-1;sc.forEach((v,k)=>{if(v>bv){bv=v;best=k;}});
+  const W={ER_PRS_F:1,ER_PHA_F:2,ER_BIO_F:2,ER_CAM_F:2,T_MCOaaB:7,T_SSRaaB:5,T_HADaaB:5,IR_IMB_R:6};
+  const vol=new Map(),cov=new Map();
+  Object.keys(W).forEach(t=>{
+    const vus=new Set();
+    T(t).forEach(r=>{const id=r.BEN_NIR_PSA;if(!id)return;
+      vol.set(id,(vol.get(id)||0)+W[t]);vus.add(id);});
+    vus.forEach(id=>cov.set(id,(cov.get(id)||0)+1));
+  });
+  // Le décès ouvre l'épreuve du niveau secret : il compte comme une table de plus.
+  T("KI_CCI_R").forEach(r=>{const id=r.BEN_NIR_ANO;
+    if(vol.has(id)){cov.set(id,(cov.get(id)||0)+1);vol.set(id,vol.get(id)+4);}});
+  let best=null,bv=-1;
+  vol.forEach((v,k)=>{const sc=(cov.get(k)||0)*1000+v;if(sc>bv){bv=sc;best=k;}});
   return best;
 }
 function dossier(){
@@ -1324,6 +1389,7 @@ function dossier(){
       cam:cap(mine("ER_CAM_F"),5),mco:cap(mco,8),
       mcod:T("T_MCOaaD").filter(d=>rsa.has(d.RSA_NUM)).slice(-10),
       ssr:cap(mine("T_SSRaaB"),10),had:cap(mine("T_HADaaB"),6),
+      hadc:T("T_HADaaC").filter(c=>mine("T_HADaaB").some(h=>h.RHAD_NUM===c.RHAD_NUM)).slice(-6),
       imb:mine("IR_IMB_R"),dcd:T("KI_CCI_R").filter(r=>r.BEN_NIR_ANO===id)},
     pool,
     agg:{ben:[new Set(T("IR_BEN_R").map(b=>b.BEN_NIR_PSA)).size,

@@ -40,7 +40,7 @@ async function watch(page, label, sink) {
   await city.waitForSelector("#cv");
 
   ok(await city.evaluate(() => G.build.length === 4), "ville de départ : 4 bâtiments");
-  ok(await city.evaluate(() => Object.keys(G.tables).length === 11), "11 tables déclarées");
+  ok(await city.evaluate(() => Object.keys(G.tables).length === 12), "12 tables déclarées");
 
   await city.click("#cstart");
   await city.click("#cfast"); await city.click("#cfast");   // vitesse ×4

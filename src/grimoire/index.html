@@ -839,16 +839,18 @@ const LEVELS = [
   {type:"qcm",
    q:"Un dernier filtre avant de clore le champ HAD ?",
    opts:[
-    {t:"<code>GHT_NUM &lt;&gt; '99'</code> dans <code>T_HADaaGRP</code> — exclure les sous-séquences en erreur de groupage.", ok:true},
+    {t:"<code>GHT_NUM &lt;&gt; '99'</code> — exclure les sous-séquences en erreur de groupage. Attention, exclure les sous-séquences en erreur de groupage.", ok:true},
     {t:"<code>GRG_GHM NOT LIKE '90%'</code> — comme en MCO.", ok:false},
     {t:"Aucun, l'HAD est une base propre.", ok:false}
    ],
-   why:"L'HAD a sa propre logique de groupage : la sous-séquence, groupée en GHT. La valeur <code>'99'</code> de <code>GHT_NUM</code> marque l'erreur de groupage, l'équivalent du <code>'90%'</code> du MCO. Les codes retour de chaînage de <code>T_HADaaC</code> s'appliquent aussi."
+   why:"L'HAD a sa propre logique de groupage : la sous-séquence, groupée en GHT. La valeur <code>'99'</code> de <code>GHT_NUM</code> marque l'erreur de groupage, l'équivalent du <code>'90%'</code> du MCO. Et la structure diffère du MCO sur deux points qui cassent toute requête recopiée : la clé est <code>ETA_NUM_EPMSI</code> + <code>RHAD_NUM</code>, et les <b>dates sont dans <code>T_HADaaC</code></b>, la table de chaînage, pas dans <code>T_HADaaB</code>."
   }
  ],
  loot:[
-  {v:"Chevauchement MCO / HAD / SMR", d:"Deux hospitalisations complètes ne peuvent pas couvrir la même journée.", p:"Additionner les durées des champs produit des journées qui n'existent pas. Fusionner les intervalles avant de compter."},
-  {v:"GHT_NUM", d:"Groupe homogène de tarifs de la sous-séquence HAD (table T_HADaaGRP).", p:"GHT_NUM = '99' signale une erreur de groupage : l'équivalent HAD du GHM en 90."}
+  {v:"Chevauchement MCO / HAD / SMR", d:"Deux hospitalisations complètes ne peuvent pas couvrir la même journée. Aucune colonne ne le signale : il faut croiser les dates et fusionner les intervalles.", p:"Additionner les durées produit des journées qui n'existent pas, et le biais va toujours dans le même sens."},
+  {v:"GHT_NUM", d:"Groupe homogène de tarifs de la sous-séquence HAD.", p:"GHT_NUM = '99' signale une erreur de groupage : l'équivalent HAD du GHM en 90."},
+  {v:"ETA_NUM_EPMSI + RHAD_NUM", d:"Clé d'une sous-séquence HAD. Le champ HAD n'utilise pas ETA_NUM mais ETA_NUM_EPMSI, et T_HADaaB est la partie fixe du RAPSS, le résumé anonyme par sous-séquence.", p:"Recopier la clé du MCO (ETA_NUM + RSA_NUM) ne joint rien en HAD."},
+  {v:"EXE_SOI_DTD / EXE_SOI_DTF", d:"Dates de la prise en charge HAD — dans la table de chaînage T_HADaaC, pas dans T_HADaaB.", p:"La partie fixe du RAPSS ne porte pas les dates. Les chercher dans T_HADaaB est l'erreur de départ de toute analyse de chevauchement."}
  ]
 },
 /* ---------------------------------------------------------- 10 */
@@ -2058,7 +2060,7 @@ function cabDecode(s){
   try{
     const P=JSON.parse(decodeURIComponent(escape(atob(s))));
     if(!P||P.v!==1||!P.pz||!P.pz.ben||!P.agg)return null;
-    ["prs","pha","bio","cam","mco","mcod","ssr","had","imb","dcd"].forEach(k=>{if(!Array.isArray(P.pz[k]))P.pz[k]=[];});
+    ["prs","pha","bio","cam","mco","mcod","ssr","had","hadc","imb","dcd"].forEach(k=>{if(!Array.isArray(P.pz[k]))P.pz[k]=[];});
     if(!Array.isArray(P.pool))P.pool=[];
     return P;
   }catch(e){return null;}
@@ -2221,13 +2223,14 @@ function cabDays(P){
   const z=P.pz;if(!z.mco.length&&!z.had.length)return null;
   const iv=[];let naive=0;
   z.mco.forEach(m=>{const a=cabDay(m.ENT_DAT),n=+m.SEJ_NBJ||0;if(a!=null){iv.push([a,a+n]);naive+=n;}});
-  z.had.forEach(h=>{const a=cabDay(h.HAD_SOI_DTD),b=cabDay(h.HAD_SOI_DTF);
+  (z.hadc&&z.hadc.length?z.hadc:z.had).forEach(h=>{
+    const a=cabDay(h.EXE_SOI_DTD||h.HAD_SOI_DTD),b=cabDay(h.EXE_SOI_DTF||h.HAD_SOI_DTF);
     if(a!=null&&b!=null&&b>=a){iv.push([a,b]);naive+=b-a;}});
   const u=cabUnion(iv);
   if(naive<=u||u<=0)return null;
   return {type:"num",sprite:"money",unit:"journées",answer:u,
-    q:"Additionnez naïvement ses journées d'hospitalisation — les <code>SEJ_NBJ</code> du MCO et les <code>HAD_SOI_DTF − HAD_SOI_DTD</code> de l'HAD — et vous obtenez <b>"+naive+"</b>. Combien de journées <b>distinctes</b> a-t-il réellement passées en hospitalisation ?",
-    hint:"Tracez ses séjours sur un calendrier : certains se recouvrent. Les dates sont dans le dossier, onglets <code>T_MCOaaB</code> et <code>T_HADaaB</code>.",
+    q:"Additionnez naïvement ses journées d'hospitalisation — les <code>SEJ_NBJ</code> du MCO et les <code>EXE_SOI_DTF − EXE_SOI_DTD</code> de l'HAD — et vous obtenez <b>"+naive+"</b>. Combien de journées <b>distinctes</b> a-t-il réellement passées en hospitalisation ?",
+    hint:"Tracez ses séjours sur un calendrier : certains se recouvrent. Les dates sont dans le dossier, onglets <code>T_MCOaaB</code> (ENT_DAT + SEJ_NBJ) et <code>T_HADaaC</code> (EXE_SOI_DTD, EXE_SOI_DTF).",
     why:"<b>"+(naive-u)+" journées n'existent pas.</b> Elles viennent du chevauchement entre un séjour MCO et une prise en charge HAD, ou entre deux séjours : deux hospitalisations complètes ne peuvent pas couvrir la même journée. La bonne méthode traite les épisodes comme des <b>intervalles</b> : on les trie, on fusionne ceux qui se recouvrent, puis on mesure l'union. Sur une cohorte entière, ce biais se compte en millions de journées fantômes — et il gonfle toujours dans le même sens."};
 }
 function cabDeath(P){
@@ -2256,7 +2259,7 @@ function cabBuild(P){
 function cabTables(){
   const z=CAB.data.pz;
   return {IR_BEN_R:[z.ben].concat(CAB.data.pool),ER_PRS_F:z.prs,ER_PHA_F:z.pha,ER_BIO_F:z.bio,
-    ER_CAM_F:z.cam,T_MCOaaB:z.mco,T_MCOaaD:z.mcod,T_SSRaaB:z.ssr,T_HADaaB:z.had,
+    ER_CAM_F:z.cam,T_MCOaaB:z.mco,T_MCOaaD:z.mcod,T_SSRaaB:z.ssr,T_HADaaB:z.had,T_HADaaC:z.hadc||[],
     IR_IMB_R:z.imb,KI_CCI_R:z.dcd};
 }
 function cabDossier(card){
