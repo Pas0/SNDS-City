@@ -433,7 +433,7 @@ const LEVELS = [
     {t:"NABM — acte de biologie, table <code>ER_BIO_F</code>.", ok:false},
     {t:"LPP — dispositif médical, table <code>ER_TIP_F</code>.", ok:false}
    ],
-   why:"Les consultations et visites relèvent de la <b>NGAP</b> et sont décrites directement par <code>PRS_NAT_REF</code> dans <code>ER_PRS_F</code> : 1111 est le code historique de la consultation de généraliste. La CCAM décrit les <b>actes techniques</b>, la NABM la <b>biologie</b>, la LPP les <b>dispositifs</b>."
+   why:"Les consultations et visites relèvent de la <b>NGAP</b> et sont décrites directement par <code>PRS_NAT_REF</code> dans <code>ER_PRS_F</code>. <b>1111 est la consultation cotée C</b> ; depuis la recodification en norme PS5, la consultation de médecine générale porte <b>1110</b> et la visite à domicile <b>1211</b>. Le référentiel est <code>IR_NAT_V</code>. Autre subtilité : pour cibler une nature de prestation, la condition s'écrit <code>BSE_PRS_NAT IN (…) OR CPL_PRS_NAT IN (…)</code>, parce qu'un même code peut désigner l'acte de base ou une majoration. La CCAM décrit les <b>actes techniques</b>, la NABM la <b>biologie</b>, la LPP les <b>dispositifs</b>."
   },
   {type:"qcm", ennemi:"TROLL SÉCU · PV 75",
    q:"« Pose d'un stent coronaire » puis « dosage de la TSH » puis « fauteuil roulant ». Associez.",
@@ -473,7 +473,7 @@ const LEVELS = [
   }
  ],
  loot:[
-  {v:"PRS_NAT_REF", d:"Nature de la prestation. 1111 = consultation de généraliste (NGAP).", p:"Les codes évoluent avec les avenants conventionnels. Un code valable en 2015 ne l'est pas forcément en 2024 : vérifiez le référentiel de l'année."},
+  {v:"PRS_NAT_REF", d:"Nature de la prestation de référence, norme PS5 : 1111 consultation cotée C, 1110 consultation de médecine générale, 1211 visite, 3111 acte infirmier, 3122 acte de kinésithérapie. Référentiel IR_NAT_V.", p:"Les codes suivent les avenants conventionnels, et les familles 11xx / 3xxx regroupent des types d'actes. Pour cibler une nature, interroger BSE_PRS_NAT OU CPL_PRS_NAT, pas seulement PRS_NAT_REF."},
   {v:"PFS_SPE_COD", d:"Spécialité du professionnel de santé EXÉCUTANT.", p:"Ne pas confondre avec PSE_SPE_COD, qui est la spécialité du PRESCRIPTEUR. L'un n'est pas l'autre."},
   {v:"PSE_SPE_COD", d:"Spécialité du professionnel de santé prescripteur.", p:""},
   {v:"DPN_QLF", d:"Qualificatif de dépense de la ligne de prestation.", p:"Filtrer DPN_QLF NOT IN (71,72) ET PRS_DPN_QLP NOT IN (71,72). Un seul des deux filtres ne suffit pas."},
@@ -777,9 +777,11 @@ const LEVELS = [
     {t:"Les actes sont codés en <b>CCAM</b>", bin:"mco"},
     {t:"Les actes de rééducation sont codés en <b>CSARR</b>", bin:"smr"},
     {t:"Le groupage produit un <b>GHM</b> (<code>GRG_GHM</code>)", bin:"mco"},
-    {t:"Le groupage produit un <b>GME</b> (<code>GRG_GME</code>, <code>GME_COD</code>)", bin:"smr"}
+    {t:"Le groupage produit un <b>GME</b> (<code>GRG_GME</code>)", bin:"smr"},
+    {t:"Le motif de la prise en charge s'appelle <b>diagnostic principal</b> (<code>DGN_PAL</code>)", bin:"mco"},
+    {t:"Le motif s'appelle <b>manifestation morbide principale</b> (<code>MOR_PRP</code>)", bin:"smr"}
    ],
-   why:"Un séjour de rééducation de huit semaines ne produit pas une ligne mais <b>huit</b>. Compter des lignes revient à compter des semaines, pas des patients ni des séjours. Et une requête CCAM ne trouvera jamais une séance de kinésithérapie codée en CSARR : les deux nomenclatures ne se recouvrent pas."
+   why:"Un séjour de rééducation de huit semaines ne produit pas une ligne mais <b>huit</b>. Compter des lignes revient à compter des semaines, pas des patients ni des séjours. Et une requête CCAM ne trouvera jamais une séance de kinésithérapie codée en CSARR : les deux nomenclatures ne se recouvrent pas. Les actes techniques CCAM existent tout de même en SMR, dans <code>T_SSRaaA</code>."
   },
   {type:"qcm",
    q:"Vous comptez les lignes <code>T_SSRaaB</code> d'un patient : 34. Qu'avez-vous mesuré ?",
@@ -793,9 +795,9 @@ const LEVELS = [
   {type:"qcm", multi:true,
    q:"Quels filtres pour ne garder que l'activité réellement valorisée en SMR ?",
    opts:[
-    {t:"<code>GRG_GME NOT LIKE '90%'</code> (ou <code>GME_COD NOT LIKE '90%'</code>) — erreurs de groupage", ok:true},
+    {t:"<code>GRG_GME NOT LIKE '90%'</code> — erreurs de groupage", ok:true},
     {t:"<code>TYP_GEN_RHA IN ('0','4')</code> — exclure les faux RHA générés pour la facturation", ok:true},
-    {t:"Exclure les RHA répétés de l'année précédente, pour les séjours non clos en N-1", ok:true},
+    {t:"<code>RIGHT(MOI_ANN, 4) = annee</code> — exclure les RHA répétés de l'année précédente, pour les séjours non clos en N-1", ok:true},
     {t:"Codes retour de chaînage à '0' dans <code>T_SSRaaC</code>", ok:true},
     {t:"Exclure les FINESS géographiques de l'AP-HP, l'AP-HM et des HCL", ok:false}
    ],
@@ -803,15 +805,17 @@ const LEVELS = [
   }
  ],
  loot:[
-  {v:"RHS / RHA", d:"Résumé hebdomadaire standardisé puis anonyme : l'unité de recueil du champ SMR est la SEMAINE, pas le séjour.", p:"Compter les lignes revient à compter des semaines. Un séjour long gonfle mécaniquement les effectifs."},
+  {v:"RHA_NUM / RHS_NUM", d:"Le séjour SMR est identifié par ETA_NUM + RHA_NUM ; chaque semaine est un RHS, numéroté par RHS_NUM. T_SSRaaB porte une ligne par SEMAINE.", p:"Compter les lignes revient à compter des semaines. Pour compter des séjours, dénombrer les RHA_NUM distincts."},
+  {v:"MOR_PRP", d:"Manifestation morbide principale : en SMR on ne parle pas de diagnostic principal. L'affection étiologique figure dans ETL_AFF lorsqu'elle diffère.", p:"Une requête qui cherche DGN_PAL dans T_SSRaaB ne renvoie rien. Les diagnostics associés sont dans T_SSRaaC (DGN_COD)."},
+  {v:"MOI_ANN", d:"Mois et année du RHA. Porte le filtre RIGHT(MOI_ANN, 4) = annee, qui écarte les RHA répétés de l'année précédente.", p:"Il n'existe pas de variable SEM_ANN : le numéro de semaine est dans NUM_SEM_RHS."},
   {v:"CSARR", d:"Catalogue spécifique des actes de rééducation et réadaptation, propre au champ SMR.", p:"N'a rien à voir avec la CCAM. Une requête CCAM ne voit aucun acte de kinésithérapie du SMR."},
-  {v:"GRG_GME / GME_COD", d:"Groupe médico-économique, l'équivalent SMR du GHM.", p:"'90…' = erreur de groupage, à exclure comme en MCO."},
+  {v:"GRG_GME", d:"Groupe médico-économique, l'équivalent SMR du GHM. GRC_GME est le groupage calculé par l'établissement.", p:"'90…' = erreur de groupage, à exclure comme en MCO."},
   {v:"TYP_GEN_RHA", d:"Type de génération du RHA. Conserver ('0','4') exclut les faux RHA créés pour la facturation.", p:"Le doublon FINESS AP-HP / AP-HM / HCL ne concerne QUE le MCO : ne pas l'appliquer ici."}
  ]
 },
 /* ---------------------------------------------------------- 9 */
 {
- id:"n9", n:9, art:"HAD", title:"Le Village à Domicile", tbl:"T_HADaaB / T_HADaaGRP",
+ id:"n9", n:9, art:"HAD", title:"Le Village à Domicile", tbl:"T_HADaaB / T_HADaaC",
  mech:"Chevauchements de dates",
  pitch:"Repérer les journées qui se comptent deux fois quand l'hôpital vient à la maison.",
  narr:"Une chambre ronde, porte en bois, moniteurs de réanimation entre deux poutres. L'hospitalisation à domicile est une hospitalisation complète : même logique de séjour et de groupage, mais le lit est chez le patient. D'où un ennemi particulier : <b>Le Chevauchement</b>.",
@@ -2246,9 +2250,43 @@ function cabDeath(P){
     q:"Dernière épreuve"+(mort?", et elle le concerne : ce bénéficiaire est mort le "+mort.BEN_DCD_DTE+", cause initiale <code>"+mort.DCD_CIM_COD+"</code>, <code>DCD_LIE_COD = "+mort.DCD_LIE_COD+"</code>. ":". ")+"Peut-on compter les décès de votre ville en interrogeant le seul PMSI ?",
     why:"Compter les décès dans le PMSI ne compte que les morts <b>à l'hôpital</b>. Les morts à domicile, sur la route ou à la piscine n'y figurent pas : elles ne sont que dans <code>KI_CCI_R</code>, alimentée par les certificats de décès. Deux autres précautions. <code>DCD_CIM_COD</code> porte la <b>cause initiale</b> — ce qui a déclenché la séquence, pas ce qui a tué ; l'arrêt cardiaque n'y figure presque jamais, et l'ensemble des causes mentionnées sur le certificat est dans <code>KI_ECD_R</code>. Et <code>R99</code>, la cause indéterminée, désigne des décès bien réels : les exclure sans le dire tronque le dénominateur."};
 }
+/* Deux epreuves que TOUT dossier permet de batir : elles portent sur les agregats de la ville,
+   qui sont toujours presents. Sans elles, un dossier mince (un patient qui n'a vu qu'un medecin)
+   ne donnerait que deux epreuves, et le Cabinet ne vaudrait pas le detour. */
+function cabBrut(P){
+  const a=P.agg&&P.agg.prs; if(!a||!a[0]||a[1]===undefined||a[0]===a[1]) return null;
+  const ecart=a[0]-a[1];
+  return {type:"num",v:"DPN_QLF / CPL_MAJ_TOP",
+    q:`La ville a produit <b>${a[0].toLocaleString("fr-FR")}</b> lignes dans <code>ER_PRS_F</code>.
+       Une fois poses les filtres recommandes — lignes annulees, majorations, prestations non
+       remboursees — il en reste <b>${a[1].toLocaleString("fr-FR")}</b>.
+       <b>Combien de lignes les filtres ont-ils ecartees ?</b>`,
+    rep:ecart, tol:0,
+    hint:"C'est une soustraction. Le point n'est pas le calcul : c'est que les deux chiffres existent.",
+    why:`<b>${ecart.toLocaleString("fr-FR")} lignes</b>, soit ${Math.round(100*ecart/a[0])} % du brut.
+      Chaque chiffre du SNDS a deux valeurs, avant filtre et apres, et l'ecart n'est pas du bruit :
+      ce sont les lignes annulees (<code>DPN_QLF IN (71,72)</code>), les majorations
+      (<code>CPL_MAJ_TOP = 2</code>) et les prestations non remboursees. Un resultat publie sans
+      sa clause <code>WHERE</code> n'est pas reproductible.`};
+}
+function cabGens(P){
+  const a=P.agg&&P.agg.ben, pr=P.agg&&P.agg.prs; if(!a||!a[0]||!pr||!pr[0]||a[1]<=a[0]) return null;
+  return {type:"num",v:"BEN_NIR_PSA + BEN_RNG_GEM",
+    q:`Le referentiel de la ville contient <b>${a[0].toLocaleString("fr-FR")}</b> pseudo-NIR distincts.
+       En comptant le <b>couple</b> <code>BEN_NIR_PSA</code> + <code>BEN_RNG_GEM</code>, on trouve
+       <b>${a[1].toLocaleString("fr-FR")}</b> beneficiaires.
+       <b>Combien de personnes le comptage par pseudo-NIR seul aurait-il oubliees ?</b>`,
+    rep:a[1]-a[0], tol:0,
+    hint:"Un meme pseudo-NIR couvre l'assure et ses ayants droit : enfants, conjoint sans activite.",
+    why:`<b>${(a[1]-a[0]).toLocaleString("fr-FR")} personnes.</b> Le pseudo-NIR est celui de
+      <b>l'ouvrant droit</b>. Les soins d'un enfant sont rattaches au NIR du parent, distingues par
+      <code>BEN_RNG_GEM</code>. Compter les <code>BEN_NIR_PSA</code> distincts revient a compter des
+      foyers, pas des patients — et en PMSI la question ne se pose meme pas dans ces termes, puisque
+      la variable s'y appelle <code>NIR_ANO_17</code>.`};
+}
 function cabBuild(P){
   const out=[];
-  [cabFiltre,cabPrs,cabJoin,cabMco,cabAld,cabDays,cabDeath].forEach(f=>{
+  [cabFiltre,cabPrs,cabJoin,cabMco,cabAld,cabDays,cabDeath,cabBrut,cabGens].forEach(f=>{
     if(out.length>=6)return;
     let s=null;try{s=f(P);}catch(e){s=null;}
     if(s)out.push(s);});

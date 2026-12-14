@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parcours de formation — SNDS en 20 minutes</title>
+<style>
+:root{--bg:#0e1116;--pan:#161b22;--pan2:#1c232d;--l:#2a3441;--t:#e6edf3;--dim:#8b98a8;
+      --or:#f7b733;--vt:#55cf84;--rg:#ef5f7b;--bl:#58a6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:28px 20px 70px}
+h1{font:700 27px/1.2 system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.4px}
+.sub{color:var(--dim);margin:0 0 22px;font-size:14px}
+code{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#232c38;color:var(--or);
+     padding:1px 5px;border-radius:3px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--pan);border:1px solid var(--l);
+     border-radius:10px;padding:12px 14px;margin:0 0 22px;position:sticky;top:0;z-index:5}
+.bar a,.bar button{font:600 13px system-ui,sans-serif;padding:8px 13px;border-radius:7px;cursor:pointer;
+     border:1px solid var(--l);background:var(--pan2);color:var(--t);text-decoration:none;display:inline-block}
+.bar a:hover,.bar button:hover{border-color:var(--bl);color:var(--bl)}
+.bar a.k{background:var(--or);color:#17120a;border-color:var(--or)}
+.bar a.k:hover{color:#17120a;filter:brightness(1.1)}
+#chr{margin-left:auto;font:700 19px ui-monospace,Menlo,monospace;color:var(--or);min-width:70px;text-align:right}
+.etape{background:var(--pan);border:1px solid var(--l);border-left:4px solid var(--l);border-radius:10px;
+       padding:17px 19px;margin:0 0 15px;transition:border-color .2s}
+.etape.on{border-left-color:var(--vt);background:#141d18}
+.eh{display:flex;align-items:baseline;gap:11px;margin:0 0 9px}
+.eh h2{font:700 18px/1.3 system-ui,sans-serif;margin:0;flex:1}
+.min{font:700 11px ui-monospace,Menlo,monospace;color:var(--or);letter-spacing:.06em;white-space:nowrap}
+.ou{font-size:12px;color:var(--dim);border:1px solid var(--l);border-radius:20px;padding:2px 10px;white-space:nowrap}
+.fait{appearance:none;width:19px;height:19px;border:2px solid var(--l);border-radius:5px;cursor:pointer;
+      flex:0 0 auto;position:relative;background:transparent;margin:0}
+.fait:checked{border-color:var(--vt);background:var(--vt)}
+.fait:checked::after{content:"✓";position:absolute;inset:0;color:#0e1116;font:900 13px/15px sans-serif;text-align:center}
+.etape ol{margin:0 0 11px;padding-left:20px}
+.etape li{margin:0 0 5px}
+.dit{border-left:3px solid var(--bl);background:#121a26;padding:9px 13px;border-radius:0 7px 7px 0;margin:11px 0 0}
+.dit b{color:var(--bl);font-size:11px;letter-spacing:.07em;text-transform:uppercase;display:block;margin-bottom:3px}
+.piege{border-left:3px solid var(--rg);background:#1d1419;padding:9px 13px;border-radius:0 7px 7px 0;margin:9px 0 0;font-size:14px}
+.piege b{color:var(--rg)}
+h3{font:700 15px system-ui,sans-serif;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--l)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.mini{background:var(--pan);border:1px solid var(--l);border-radius:9px;padding:13px 15px;font-size:14px}
+.mini h4{margin:0 0 5px;font:700 14px system-ui,sans-serif;color:var(--or)}
+.note{color:var(--dim);font-size:13.5px;margin:9px 0 0}
+@media print{body{background:#fff;color:#000}.bar{display:none}.etape{break-inside:avoid;border-color:#ccc;background:#fff}}
+</style></head><body>
+<div class="wrap">
+
+<h1>Le SNDS en vingt minutes</h1>
+<p class="sub">Parcours d'animation. Les participants ont les deux jeux sous les yeux ; vous gardez cette page.
+Chaque étape porte sa durée, ce que fait le participant, et le point à faire passer.</p>
+
+<div class="bar">
+  <a class="k" href="city.html" target="_blank">① SiNDS City</a>
+  <a href="grimoire.html" target="_blank">② Le Grimoire</a>
+  <a href="fiche.html" target="_blank">Aide-mémoire</a>
+  <button id="go">▶ Démarrer le chrono</button>
+  <button id="rz">Remettre à zéro</button>
+  <span id="chr">20:00</span>
+</div>
+
+<div class="etape" data-i="0">
+ <div class="eh"><input class="fait" type="checkbox"><h2>Bâtir la ville</h2>
+   <span class="ou">SiNDS City</span><span class="min">0 → 3 min</span></div>
+ <ol>
+  <li>Poser un <b>médecin</b>, une <b>pharmacie</b> et un <b>hôpital</b>. Laisser le reste vide.</li>
+  <li><code>START</code>, puis deux fois <code>⏩</code> pour passer en vitesse ×4.</li>
+  <li>Regarder les habitants se déplacer : chaque trajet vers un bâtiment produit une ligne.</li>
+ </ol>
+ <div class="dit"><b>Ce qu'il faut dire</b>Le SNDS n'est pas une base médicale qu'on aurait remplie exprès.
+ C'est le sous-produit d'un circuit de remboursement. Un soin qui n'est pas remboursé ne laisse
+ aucune trace — et un habitant qui ne va chez personne n'existe que dans le référentiel.</div>
+ <div class="piege"><b>À faire remarquer :</b> la ville n'a pas de laboratoire. Aucune ligne de biologie
+ n'apparaîtra, quoi qu'il arrive. Demandez ce qu'on en conclurait si on étudiait le dépistage.</div>
+</div>
+
+<div class="etape" data-i="1">
+ <div class="eh"><input class="fait" type="checkbox"><h2>Ouvrir les tables</h2>
+   <span class="ou">City → VISIONNEUR</span><span class="min">3 → 6 min</span></div>
+ <ol>
+  <li>Onglet <code>ER_PRS_F</code> : une ligne par prestation remboursée.</li>
+  <li>Onglet <code>ER_PHA_F</code> : la même prestation, en plus détaillé.</li>
+  <li>Onglet <code>IR_BEN_R</code> : le référentiel, une ligne par bénéficiaire.</li>
+ </ol>
+ <div class="dit"><b>Ce qu'il faut dire</b>Trois granularités différentes dans la même base :
+ la ligne de remboursement, la ligne détaillée, et la personne. La plupart des erreurs de comptage
+ viennent de là — on croit compter des patients et on compte des lignes.</div>
+ <div class="piege"><b>Le piège du jour :</b> dans <code>ER_PHA_F</code>, la colonne
+ <code>PHA_PRS_C13</code> donne un code CIP. Le CIP identifie <b>une boîte</b>, pas une molécule.
+ Trois présentations du même médicament font trois codes.</div>
+ <div class="note">La carte « Nomenclatures employées », plus bas dans le même panneau, dit lesquels
+ des codes du jeu ont été recoupés sur la documentation et lesquels sont de simple illustration.</div>
+</div>
+
+<div class="etape" data-i="2">
+ <div class="eh"><input class="fait" type="checkbox"><h2>Le panneau de l'analyste</h2>
+   <span class="ou">City → ANALYSTE</span><span class="min">6 → 9 min</span></div>
+ <ol>
+  <li>Comparer, ligne par ligne, le <b>brut</b> et le <b>filtré</b>.</li>
+  <li>Descendre jusqu'à « journées d'hospitalisation » : somme des durées, puis union des intervalles.</li>
+ </ol>
+ <div class="dit"><b>Ce qu'il faut dire</b>Chaque chiffre du SNDS a deux valeurs : avant filtre et après.
+ L'écart n'est pas du bruit, ce sont les lignes annulées, les majorations, les erreurs de groupage,
+ les prestations non remboursées. Un résultat sans sa clause <code>WHERE</code> ne veut rien dire.</div>
+ <div class="piege"><b>Le point difficile :</b> l'écart entre les deux chiffres de journées
+ d'hospitalisation n'est <b>écrit nulle part</b> dans la base. Aucune colonne ne signale qu'un séjour
+ MCO et une prise en charge HAD se recouvrent : il faut croiser les dates soi-même et fusionner
+ les intervalles. C'est le genre de vérification qu'aucune requête naïve ne fait.</div>
+</div>
+
+<div class="etape" data-i="3">
+ <div class="eh"><input class="fait" type="checkbox"><h2>Sortir un dossier</h2>
+   <span class="ou">City → SORTIE DE RÉSULTATS</span><span class="min">9 → 11 min</span></div>
+ <ol>
+  <li>Cliquer <code>SORTIE DE RÉSULTATS</code>. Un Patient Zéro est désigné.</li>
+  <li>Copier le code <code>SNDS1:…</code>. C'est l'extraction, pas la base.</li>
+ </ol>
+ <div class="dit"><b>Ce qu'il faut dire</b>Ce qui sort d'un environnement SNDS n'est jamais la base :
+ c'est un extrait, limité à ce que le protocole autorise, et il sort sous le contrôle de quelqu'un.
+ Le code que vous venez de copier contient un parcours de soins entier — en onze lignes de voisins.</div>
+</div>
+
+<div class="etape" data-i="4">
+ <div class="eh"><input class="fait" type="checkbox"><h2>Le Cabinet d'Analyse</h2>
+   <span class="ou">Le Grimoire → case « pont »</span><span class="min">11 → 16 min</span></div>
+ <ol>
+  <li>Ouvrir le Grimoire, choisir <b>Le Cabinet d'Analyse</b>, coller le code, <code>ANALYSER</code>.</li>
+  <li>Première épreuve : retrouver le Patient Zéro parmi ses voisins, avec les critères donnés.</li>
+  <li>Enchaîner une ou deux épreuves suivantes selon le temps restant.</li>
+ </ol>
+ <div class="dit"><b>Ce qu'il faut dire</b>Les épreuves portent sur <b>votre</b> ville, pas sur un cas d'école.
+ Si personne n'a construit de SMR, aucune question ne portera sur le SMR : les données disponibles
+ décident des questions qu'on peut poser. C'est exactement la contrainte d'un vrai protocole.</div>
+ <div class="piege"><b>Le moment à ne pas rater :</b> sur une petite ville, <b>un seul critère</b> suffit
+ souvent à isoler le patient. Laissez quelqu'un le découvrir, puis posez la question : si une année de
+ naissance suffit à désigner une personne dans un échantillon, qu'est-ce qui protège encore ?
+ C'est la raison des seuils de diffusion et de l'interdiction de croiser avec une source extérieure.</div>
+</div>
+
+<div class="etape" data-i="5">
+ <div class="eh"><input class="fait" type="checkbox"><h2>Un niveau du donjon</h2>
+   <span class="ou">Le Grimoire → niveau 4 ou 6</span><span class="min">16 → 20 min</span></div>
+ <ol>
+  <li><b>Niveau 4, la Forteresse</b> si le groupe est plutôt hospitalier : diagnostic principal contre
+      diagnostics associés, et <code>SOR_MOD = 9</code> pour le décès.</li>
+  <li><b>Niveau 6, le Grand Maillage</b> si le groupe est plutôt données : la clé de jointure, et
+      pourquoi <code>BEN_NIR_PSA</code> seul produit un produit cartésien.</li>
+ </ol>
+ <div class="dit"><b>Ce qu'il faut dire</b>Un seul niveau, joué jusqu'au bout, vaut mieux que six survolés.
+ Le reste de la carte est là pour qu'ils y retournent seuls : chaque niveau tient en dix minutes.</div>
+</div>
+
+<h3>Les trois pièges qui reviennent le plus</h3>
+<div class="grid">
+ <div class="mini"><h4>La clé n'est pas une colonne</h4>Un bénéficiaire, c'est le couple
+   <code>BEN_NIR_PSA</code> + <code>BEN_RNG_GEM</code>. Avec le seul pseudo-NIR, on confond un assuré
+   et ses ayants droit — et en PMSI, <code>BEN_NIR_PSA</code> n'existe même pas : c'est
+   <code>NIR_ANO_17</code>.</div>
+ <div class="mini"><h4>Les manquants ne sont pas vides</h4><code>1600</code>, <code>1600-01-01</code>,
+   <code>160001</code> : le SNDS code l'absence d'information par des valeurs qui ressemblent à des dates.
+   Une moyenne d'âge non filtrée vaut quelques siècles.</div>
+ <div class="mini"><h4>Compter des lignes n'est pas compter des gens</h4>Majorations, lignes annulées,
+   semaines de SMR, sous-séquences d'HAD, double compte AP-HP : chaque table a sa raison de gonfler.
+   D'où le filtre avant le <code>COUNT</code>, toujours.</div>
+</div>
+
+<h3>Si vous avez trois quarts d'heure</h3>
+<p class="note">Reprenez le parcours à l'identique, puis ajoutez : laissez les participants
+<b>construire eux-mêmes</b> la ville en se répartissant les bâtiments, chacun devant justifier le sien ;
+jouez les niveaux 1, 4 et 6 du donjon dans l'ordre ; et terminez par le niveau secret du Cépidc, qui
+oppose cause initiale et cause immédiate — c'est le point le plus souvent faux dans les études de mortalité.
+Imprimez l'aide-mémoire avant la séance : il tient en quelques pages et sert de support de reprise.</p>
+
+<h3>Ce que ces jeux ne sont pas</h3>
+<p class="note">Ils ne remplacent ni la documentation officielle, ni une habilitation, ni une formation
+à la sécurité. Les données sont simulées, les identifiants et les codes CIP, CCAM et NABM sont factices,
+et la nomenclature réelle change d'une année sur l'autre. Ce qu'ils apprennent, ce sont les
+<b>raisonnements</b> : d'où viennent les lignes, ce qu'il faut filtrer, et pourquoi deux requêtes
+plausibles donnent deux résultats différents.</p>
+
+</div>
+<script>
+const CH=document.querySelectorAll(".fait"),ET=document.querySelectorAll(".etape");
+CH.forEach((c,i)=>c.addEventListener("change",()=>ET[i].classList.toggle("on",c.checked)));
+let t=1200,id=null;
+const aff=()=>{const m=Math.max(0,t);document.getElementById("chr").textContent=
+  String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");};
+document.getElementById("go").addEventListener("click",e=>{
+  if(id){clearInterval(id);id=null;e.target.textContent="▶ Reprendre";return;}
+  e.target.textContent="⏸ Pause";
+  id=setInterval(()=>{t--;aff();if(t<=0){clearInterval(id);id=null;e.target.textContent="▶ Démarrer le chrono";}},1000);
+});
+document.getElementById("rz").addEventListener("click",()=>{
+  if(id){clearInterval(id);id=null;document.getElementById("go").textContent="▶ Démarrer le chrono";}
+  t=1200;aff();CH.forEach((c,i)=>{c.checked=false;ET[i].classList.remove("on");});
+});
+aff();
+</script>
+</body></html>

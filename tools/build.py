@@ -70,9 +70,20 @@ def main():
         if mo > LIMITE_MO:
             sys.exit(1)
     # page d'accueil locale
-    jeux = sorted(f[:-5] for f in os.listdir(DIST) if f.endswith(".html") and f != "index.html")
-    cartes = "".join(
-        f'<a class="c" href="{j}.html"><b>{j}</b><span>dist/{j}.html</span></a>' for j in jeux)
+    TITRES = {
+        "parcours": ("Parcours de formation", "Vingt minutes, minutees. Commencez ici."),
+        "city":     ("SiNDS City", "Batir une ville, la faire tourner, regarder les tables se remplir."),
+        "grimoire": ("Le Grimoire Tabulaire", "Onze niveaux, un niveau secret, et le Cabinet d'Analyse."),
+        "fiche":    ("Aide-memoire imprimable", "Toutes les variables et leurs pieges."),
+    }
+    ORDRE = ["parcours", "city", "grimoire", "fiche"]
+    pages = [f[:-5] for f in os.listdir(DIST) if f.endswith(".html") and f != "index.html"]
+    pages.sort(key=lambda j: (ORDRE.index(j) if j in ORDRE else 99, j))
+    def carte(j):
+        titre, desc = TITRES.get(j, (j, "dist/" + j + ".html"))
+        v = " v" if j == "parcours" else ""
+        return '<a class="c' + v + '" href="' + j + '.html"><b>' + titre + '</b><span>' + desc + '</span></a>'
+    cartes = "".join(carte(j) for j in pages)
     open(os.path.join(DIST, "index.html"), "w", encoding="utf-8").write(f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -88,7 +99,9 @@ p{{margin:0;color:#8f96c0;max-width:60ch;text-align:center}}
  text-decoration:none;color:inherit}}
 .c:hover{{border-color:#f7b733}}
 .c b{{font-size:17px;color:#f7b733}}
-.c span{{font-family:ui-monospace,monospace;font-size:13px;color:#5d6490}}
+.c span{{font-size:13.5px;line-height:1.45;color:#8f96c0}}
+.c.v{{border-color:#f7b733;background:#211d12}}
+.c.v b::after{{content:" <-";color:#f7b733}}
 code{{background:#05070f;padding:2px 6px;font-size:14px;color:#3ad8d2}}
 </style></head><body>
 <h1>Build local</h1>
@@ -96,7 +109,7 @@ code{{background:#05070f;padding:2px 6px;font-size:14px;color:#3ad8d2}}
 <div class="g">{cartes}</div>
 <p>Un dossier Patient Zéro prêt à coller se trouve dans <code>tests/fixtures/dossier.txt</code>.</p>
 </body></html>""")
-    print(f"\ndist/index.html  ({len(jeux)} jeu(x))")
+    print(f"\ndist/index.html  ({len(pages)} page(s))")
 
 if __name__ == "__main__":
     main()

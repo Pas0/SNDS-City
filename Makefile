@@ -1,13 +1,15 @@
-.PHONY: help build serve test dossier clean
+.PHONY: help build fiche serve test dossier clean
 .DEFAULT_GOAL := help
 
 help:
 	@echo ""
-	@echo "  make build     src/ -> dist/ (un fichier par jeu)"
+	@echo "  make build     src/ -> dist/ (un fichier par page)"
+	@echo "  make fiche     dist/fiche.html, l'aide-memoire imprimable"
 	@echo "  make serve     http://localhost:8000/dist/"
 	@echo "  make test      bout en bout + regenere tests/fixtures/dossier.txt"
 	@echo "  make dossier   affiche le dossier Patient Zero a coller dans le Grimoire"
 	@echo ""
+	@echo "  Pour animer une seance : make fiche puis ouvrir dist/parcours.html"
 	@echo "  Pour jouer sans rien construire : ouvrir src/city/index.html"
 	@echo "  ou src/grimoire/index.html directement dans un navigateur."
 	@echo ""
@@ -15,7 +17,11 @@ help:
 build:
 	@python3 tools/build.py
 
-serve: build
+fiche: build
+	@node tools/fiche.js
+	@python3 tools/build.py >/dev/null
+
+serve: fiche
 	@python3 tools/serve.py
 
 test: build

@@ -65,3 +65,15 @@ le ferait exploser : passer par `assets/niveaux-min/`.
 **Les téléchargements ne marchent pas** dans une page hébergée comme artifact :
 `<a download>` et les sauvegardes par script sont inertes, `window.print()` et `alert()` aussi.
 D'où les exports par **copie dans le presse-papiers** plutôt que par téléchargement.
+
+## Pour animer une formation
+
+```bash
+make fiche      # construit dist/ et l'aide-memoire imprimable
+make serve      # http://localhost:8000/dist/  -> commencez par « Parcours de formation »
+```
+
+`dist/parcours.html` est un conducteur de seance de vingt minutes, minute, avec ce qu'il faut
+dire a chaque etape et les pieges a faire tomber. `dist/fiche.html` est l'aide-memoire imprimable
+des 72 variables, **genere depuis le contenu du jeu** : on ne le modifie pas a la main.
+Le detail de l'animation est dans [FORMATION.md](FORMATION.md).

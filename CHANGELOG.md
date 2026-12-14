@@ -67,3 +67,21 @@ formation. Neuf affirmations du jeu étaient fausses ou inventées.
 ### Changé
 - `pickPZ()` classe les résidents par **couverture** (nombre de tables différentes) avant
   le volume : un dossier exporté permet ainsi de bâtir 4 à 6 épreuves au lieu de 2.
+
+## 0.6.0 — support de formation
+
+### Ajouté
+- **`dist/parcours.html`** — conducteur de séance de vingt minutes, minuté : six étapes, ce que
+  fait le participant, ce qu'il faut dire, et le piège à faire tomber à chaque étape. Chronomètre
+  et cases à cocher. C'est désormais la porte d'entrée de `dist/index.html`.
+- **`dist/fiche.html`** — aide-mémoire imprimable des 72 variables, avec leur signification et
+  leur piège, **généré depuis le contenu du Grimoire** par `tools/fiche.js` (`make fiche`) : il ne
+  peut pas diverger de ce qui est joué.
+- **`FORMATION.md`** — guide d'animation : mise en place, public, déroulé, les cinq erreurs que
+  les participants font, et ce que le support n'est pas.
+- Deux épreuves du Cabinet d'Analyse que tout dossier permet de bâtir — l'écart brut / filtré, et
+  le comptage par pseudo-NIR seul contre le couple avec `BEN_RNG_GEM`. Un dossier mince donnait
+  deux épreuves ; il en donne maintenant cinq ou six.
+
+### Corrigé
+- Libellés résiduels : `T_HADaaGRP` (table non vérifiée) et le code de vaccination `1331`.
