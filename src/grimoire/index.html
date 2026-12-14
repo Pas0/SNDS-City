@@ -1,0 +1,2422 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Le Grimoire Tabulaire</title>
+<meta name="claude:search" content="Jeu de donjon pédagogique où un Data-Aventurier en blouse blanche traverse douze salles pour apprendre à lire les tables du système national des données de santé, et consigne chaque variable et son piège dans un grimoire exportable. Épreuves variées : filtres de requête, jointures, frises de dates, tri de codes, combats au tour par tour, boss final sur les règles d'accès. Pixel art rétro avec son 8-bit, trophées et score. Données entièrement fictives.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Borne d'arcade CRT : bandeau de statut fixe, carte du monde en grille de cartouches,
+   niveau plein écran = visuel pixel en haut + pupitre de jeu en dessous. Thème unique sombre. */
+:root{
+  --bg:#0b0d1a; --bg2:#11142a; --panel:#171b33; --panel2:#1f2444; --line:#2f3660;
+  --ink:#e9ecf8; --dim:#8f96c0; --faint:#5d6490;
+  --amber:#f7b733; --cyan:#3ad8d2; --rose:#ef5f7b; --green:#55cf84; --violet:#9b7ddb;
+  --disp:"Press Start 2P",ui-monospace,monospace;
+  --term:"VT323",ui-monospace,monospace;
+  --body:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);margin:0;line-height:1.55;
+  background-image:radial-gradient(ellipse at 50% -10%,#1c2145 0%,transparent 60%);}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;opacity:.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--bg2)}
+img{max-width:100%;display:block;image-rendering:pixelated}
+button{font-family:inherit}
+h1,h2,h3{text-wrap:balance;margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- bandeau ---------- */
+.hud{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--bg2);border-bottom:3px solid var(--line)}
+.hud-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:10px}
+.logo{font-family:var(--disp);font-size:11px;color:var(--amber);letter-spacing:.5px;text-shadow:2px 2px 0 #000;line-height:1.5}
+.logo small{display:block;font-family:var(--term);font-size:15px;color:var(--faint);letter-spacing:2px;text-shadow:none}
+.spacer{flex:1 1 40px}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:74px}
+.stat b{font-family:var(--term);font-size:21px;line-height:1;color:var(--cyan);font-variant-numeric:tabular-nums}
+.stat span{font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.stat.g b{color:var(--green)} .stat.r b{color:var(--rose)} .stat.a b{color:var(--amber)}
+
+/* ---------- boutons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;
+  font-family:var(--disp);font-size:10px;line-height:1.6;padding:12px 14px;cursor:pointer;
+  background:var(--panel2);color:var(--ink);border:2px solid var(--line);border-bottom-width:4px;border-radius:0}
+.btn:hover{background:#2a3057}
+.btn:active{transform:translateY(2px);border-bottom-width:2px}
+.btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.btn.pri{background:var(--amber);color:#1a1200;border-color:#8a6210}
+.btn.pri:hover{background:#ffc74d}
+.btn.go{background:var(--green);color:#042111;border-color:#2b7a4b}
+.btn.ghost{background:transparent}
+.btn.sm{font-size:9px;padding:9px 11px}
+.btn[disabled]{opacity:.42;cursor:not-allowed;transform:none}
+
+/* ---------- carte du monde ---------- */
+.intro{padding-block:26px 8px;max-width:62ch}
+.intro h1{font-family:var(--disp);font-size:clamp(15px,4.4vw,26px);color:var(--amber);text-shadow:3px 3px 0 #000;line-height:1.5}
+.intro p{color:var(--dim)}
+.kbd{font-family:var(--term);font-size:17px;background:var(--panel);border:1px solid var(--line);padding:0 6px}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:14px;padding-block:18px 40px}
+.node{display:flex;flex-direction:column;background:var(--panel);border:3px solid var(--line);text-align:left;padding:0;overflow:hidden;cursor:pointer;min-width:0}
+.node:hover{border-color:var(--amber)}
+.node:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.node[data-locked="1"]{cursor:not-allowed;filter:grayscale(.85) brightness(.5)}
+.node[data-locked="1"]:hover{border-color:var(--line)}
+.node figure{margin:0;position:relative;aspect-ratio:564/308;background:#05060d;overflow:hidden}
+.node figure img{width:100%;height:100%;object-fit:cover}
+.node .tag{position:absolute;top:0;left:0;font-family:var(--disp);font-size:8px;padding:5px 7px;background:#000c;color:var(--amber)}
+.node .done{position:absolute;top:0;right:0;font-family:var(--disp);font-size:8px;padding:5px 7px;background:var(--green);color:#042111}
+.node .body{padding:11px 12px 13px;display:flex;flex-direction:column;gap:6px;flex:1}
+.node h3{font-family:var(--disp);font-size:10px;line-height:1.6}
+.node .tbl{font-family:var(--term);font-size:17px;color:var(--cyan);letter-spacing:.5px}
+.node p{margin:0;font-size:12.5px;color:var(--dim)}
+.node .mech{margin-top:auto;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+
+/* ---------- niveau ---------- */
+.lvl{padding-block:14px 48px;display:grid;gap:16px}
+.hero{border:3px solid var(--line);background:#05060d;position:relative}
+.hero img{width:100%;max-height:260px;object-fit:cover}
+.hero .cap{position:absolute;left:0;bottom:0;right:0;padding:10px 12px;background:linear-gradient(transparent,#000d 55%);display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.hero h2{font-family:var(--disp);font-size:clamp(10px,2.8vw,14px);color:var(--amber);text-shadow:2px 2px 0 #000;line-height:1.6}
+.hero .cap .tbl{font-family:var(--term);font-size:19px;color:var(--cyan)}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.cols{grid-template-columns:1fr}}
+.card{background:var(--panel);border:3px solid var(--line);padding:14px;min-width:0}
+.card h3{font-family:var(--disp);font-size:10px;color:var(--amber);line-height:1.6;margin-bottom:9px}
+.card h4{font-family:var(--disp);font-size:9px;color:var(--cyan);line-height:1.7;margin:14px 0 7px}
+.narr{font-size:14px}
+.narr em{color:var(--violet);font-style:italic}
+.q{font-size:14.5px;font-weight:600;margin:4px 0 10px}
+.hint{font-size:12.5px;color:var(--dim);border-left:3px solid var(--violet);padding-left:10px;margin:10px 0}
+
+/* terminal SQL */
+.sql{font-family:var(--term);font-size:18px;line-height:1.35;background:#05070f;border:2px solid var(--line);
+  padding:10px 12px;color:#9ff;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
+.sql .kw{color:var(--amber)} .sql .st{color:var(--green)} .sql .cm{color:var(--faint)}
+
+/* grille de choix */
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:11px 12px;background:var(--panel2);
+  border:2px solid var(--line);cursor:pointer;font-size:13.5px;color:var(--ink);font-family:var(--body);width:100%}
+.opt:hover{border-color:var(--cyan)}
+.opt:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.opt .mark{font-family:var(--term);font-size:19px;color:var(--faint);flex:0 0 auto;min-width:1.1em}
+.opt[data-s="ok"]{border-color:var(--green);background:#16331f}
+.opt[data-s="ko"]{border-color:var(--rose);background:#33161f}
+.opt[disabled]{cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font-family:var(--term);font-size:17px;padding:4px 10px;background:var(--panel2);border:2px solid var(--line);
+  color:var(--dim);cursor:pointer;letter-spacing:.4px}
+.chip[aria-pressed="true"]{background:var(--cyan);color:#042b2a;border-color:#1a8b87}
+.chip:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+/* tableaux de données */
+.tscroll{overflow-x:auto;border:2px solid var(--line);background:#05070f}
+table.data{border-collapse:collapse;width:100%;font-family:var(--term);font-size:17px;min-width:420px}
+table.data th{background:var(--panel2);color:var(--amber);text-align:left;padding:5px 9px;border-bottom:2px solid var(--line);
+  position:sticky;top:0;white-space:nowrap;font-weight:400;letter-spacing:.5px}
+table.data td{padding:4px 9px;border-bottom:1px solid #1b2040;color:#cfe;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.data tr[data-out="1"]{opacity:.22}
+table.data tr[data-hit="1"] td{background:#1d3a26;color:#bfe9cd}
+table.data tr.pick{cursor:pointer}
+table.data tr.pick:hover td{background:#243063}
+
+/* jauges */
+.bar{height:12px;background:#05070f;border:2px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green);transition:width .3s}
+.bar.hp i{background:var(--rose)}
+.rowlab{display:flex;justify-content:space-between;font-family:var(--term);font-size:17px;color:var(--dim);margin-bottom:3px}
+
+/* feedback */
+.fb{border:2px solid;padding:11px 12px;font-size:13.5px;display:grid;gap:6px}
+.fb b{font-family:var(--disp);font-size:9px;line-height:1.7;display:block}
+.fb.ok{border-color:var(--green);background:#10261a}.fb.ok b{color:var(--green)}
+.fb.ko{border-color:var(--rose);background:#2a1119}.fb.ko b{color:var(--rose)}
+.fb.info{border-color:var(--violet);background:#1a1533}.fb.info b{color:var(--violet)}
+.fb code,code{font-family:var(--term);font-size:17px;background:#05070f;padding:0 5px;color:var(--cyan)}
+
+/* loot */
+.loot{display:grid;gap:8px}
+.loot-it{border:2px solid var(--line);background:var(--panel2);padding:9px 11px;display:grid;gap:3px}
+.loot-it .v{font-family:var(--term);font-size:19px;color:var(--amber);letter-spacing:.5px}
+.loot-it .d{font-size:12.5px;color:var(--ink)}
+.loot-it .p{font-size:12px;color:var(--rose)}
+.loot-it .p::before{content:"⚠ PIÈGE — ";font-family:var(--disp);font-size:8px}
+.loot-it.new{animation:pop .45s ease-out}
+@keyframes pop{from{transform:scale(.92);border-color:var(--amber)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* grimoire */
+.sheet{position:fixed;inset:0;z-index:100;background:#060814f2;display:grid;place-items:stretch;
+  padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+.sheet-in{background:var(--panel);border:4px solid var(--line);display:flex;flex-direction:column;overflow:hidden;max-width:1100px;width:100%;margin:0 auto}
+.sheet-hd{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel2);border-bottom:3px solid var(--line);flex-wrap:wrap}
+.sheet-hd h2{font-family:var(--disp);font-size:11px;color:var(--amber)}
+.sheet-bd{overflow:auto;padding:12px;display:grid;gap:14px}
+table.gr{border-collapse:collapse;width:100%;font-size:12.5px;min-width:720px}
+table.gr th{background:var(--panel2);color:var(--cyan);text-align:left;padding:7px 9px;border:1px solid var(--line);
+  position:sticky;top:0;font-family:var(--disp);font-size:8px;line-height:1.7;font-weight:400}
+table.gr td{padding:7px 9px;border:1px solid #232a52;vertical-align:top}
+table.gr td.var{font-family:var(--term);font-size:18px;color:var(--amber);white-space:nowrap}
+table.gr td.src{font-family:var(--term);font-size:17px;color:var(--cyan);white-space:nowrap}
+table.gr td.tr{color:var(--rose)}
+textarea.csv{width:100%;min-height:170px;background:#05070f;color:#9ff;border:2px solid var(--line);
+  font-family:var(--term);font-size:16px;padding:9px;resize:vertical}
+.empty{color:var(--dim);font-size:13.5px;text-align:center;padding:34px 10px;border:2px dashed var(--line)}
+
+/* fin */
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sc{border:3px solid var(--line);background:var(--panel2);padding:13px;display:grid;gap:7px}
+.sc b{font-family:var(--term);font-size:34px;line-height:1;color:var(--amber);font-variant-numeric:tabular-nums}
+.sc span{font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.sc p{margin:0;font-size:12px;color:var(--dim)}
+
+/* écran bleu */
+.bsod{position:fixed;inset:0;z-index:200;background:#0000aa;color:#fff;font-family:var(--term);font-size:21px;
+  padding:max(26px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-left,0px));display:grid;align-content:center;justify-items:center;gap:16px;text-align:center}
+.bsod h2{font-family:var(--disp);font-size:13px;background:#fff;color:#0000aa;padding:7px 13px}
+.bsod div{max-width:60ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.foot{color:var(--faint);font-size:11.5px;padding-block:22px 34px;border-top:2px solid var(--line);margin-top:18px}
+.foot a{color:var(--dim)}
+</style>
+<style>
+/* ---- sprites & juice (v2) ---- */
+.spr{display:block;image-rendering:pixelated;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.6))}
+.spr.idle{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.heroline{display:flex;gap:14px;align-items:flex-end;margin-top:14px}
+.heroline .bub{flex:1;min-width:0;border:2px solid var(--line);background:var(--panel2);padding:10px 12px;font-size:12.5px;color:var(--dim);position:relative}
+.enemybar{display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.enemybar .nm{font-family:var(--disp);font-size:9px;line-height:1.7;color:var(--rose)}
+.enemybar .nm.boss{color:var(--violet)}
+.enemybar .nm.ghost{color:var(--cyan)}
+.shake{animation:shk .34s}
+@keyframes shk{10%,90%{transform:translateX(-3px)}20%,80%{transform:translateX(5px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+#flash{position:fixed;inset:0;z-index:150;pointer-events:none;opacity:0}
+#flash.on{animation:fl .4s}
+@keyframes fl{0%{opacity:.5}100%{opacity:0}}
+#pops{position:fixed;inset:0;z-index:160;pointer-events:none;overflow:hidden}
+.pop{position:absolute;font-family:var(--disp);font-size:11px;color:var(--amber);text-shadow:2px 2px 0 #000;animation:up 1.1s ease-out forwards;white-space:nowrap}
+@keyframes up{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-62px);opacity:0}}
+#toasts{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:170;display:grid;gap:8px;justify-items:end;pointer-events:none}
+.toast{background:var(--panel2);border:3px solid var(--amber);padding:10px 13px;max-width:290px;box-shadow:5px 5px 0 #000;animation:slide .35s ease-out}
+.toast b{font-family:var(--disp);font-size:9px;line-height:1.7;color:var(--amber);display:block}
+.toast span{font-size:12px;color:var(--dim)}
+@keyframes slide{from{transform:translateX(24px);opacity:0}to{transform:translateX(0);opacity:1}}
+.combo{font-family:var(--disp);font-size:9px;color:#1a1200;background:var(--amber);padding:5px 8px;line-height:1.5}
+.rank{display:flex;flex-direction:column;gap:3px;min-width:132px}
+.rank .nm{font-family:var(--term);font-size:18px;color:var(--amber);line-height:1}
+.rank .xp{height:7px;background:#05070f;border:1px solid var(--line)}
+.rank .xp i{display:block;height:100%;background:var(--amber)}
+#mute{min-width:40px}
+.trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:9px}
+.tro{border:2px solid var(--line);background:var(--panel2);padding:9px 11px;display:grid;gap:3px;opacity:.35}
+.tro.got{opacity:1;border-color:var(--amber)}
+.tro b{font-family:var(--disp);font-size:8px;line-height:1.7;color:var(--amber)}
+.tro span{font-size:11.5px;color:var(--dim)}
+.over{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0}
+.over h3{font-family:var(--disp);font-size:14px;color:var(--rose);text-shadow:3px 3px 0 #000}
+.coin{font-family:var(--term);font-size:20px;color:var(--amber)}
+.sqz{animation:sqz .3s}
+@keyframes sqz{50%{transform:scale(1.06)}}
+</style>
+<style>
+/* ---- SiNDS City (v3) ---- */
+.cityview{position:relative;background:#05060d;display:flex;justify-content:center;align-items:center;min-height:120px}
+.cityview canvas{display:block;max-width:100%;outline:none;cursor:pointer;touch-action:manipulation}
+.cityview canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:-3px}
+.hudtag{position:absolute;font-family:var(--term);font-size:17px;line-height:1.35;color:#e9ecf8;
+  background:rgba(7,9,18,.86);border:2px solid var(--line);padding:3px 9px;pointer-events:none;z-index:2}
+.cityview .btn{z-index:2}
+.citylegend{display:flex;flex-wrap:wrap;gap:13px;align-items:center;padding:9px 12px;
+  border-top:3px solid var(--line);background:var(--panel2);font-size:11px;color:var(--dim)}
+.citylegend span{display:inline-flex;align-items:center;gap:6px}
+.citylegend i{width:11px;height:11px;display:inline-block;border:1px solid #000;flex:0 0 auto}
+.citycols{display:grid;grid-template-columns:repeat(auto-fit,minmax(246px,1fr));gap:14px;align-items:start}
+.citycard.big{position:fixed;z-index:120;background:#05060d;overflow:auto;
+  top:max(8px,env(safe-area-inset-top,0px));bottom:max(8px,env(safe-area-inset-bottom,0px));
+  left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;justify-content:center}
+</style>
+<style>
+/* ---- donjon ---- */
+.dunwrap{display:grid;grid-template-columns:minmax(0,1fr) 164px}
+@media (max-width:640px){.dunwrap{grid-template-columns:1fr}}
+.dunview{position:relative;background:#05060d;display:flex;justify-content:center;align-items:center;min-height:120px;border-right:3px solid var(--line)}
+@media (max-width:640px){.dunview{border-right:0;border-bottom:3px solid var(--line)}}
+.dunview canvas{display:block;max-width:100%;outline:none;touch-action:none}
+.dunview canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:-3px}
+.dpad{padding:10px;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--panel2)}
+.dk{width:46px;height:40px;background:var(--panel);border:2px solid var(--line);border-bottom-width:4px;
+  color:var(--amber);font-size:15px;cursor:pointer;touch-action:none;user-select:none}
+.dk:active{transform:translateY(2px);border-bottom-width:2px;background:#2a3057}
+.dk:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.dkrow{display:flex;gap:6px}
+.dlist{display:grid;gap:4px;width:100%;margin-top:8px}
+.dli{font-family:var(--body);font-size:11px;text-align:left;padding:6px 8px;background:var(--panel);
+  border:2px solid var(--line);color:var(--dim);cursor:pointer;width:100%}
+.dli:hover:not([disabled]){border-color:var(--cyan);color:var(--ink)}
+.dli.got{color:var(--green);border-color:#2b5a3c;cursor:default}
+.dli.exit{color:var(--amber);border-color:#6b5312;margin-top:4px}
+.dli[disabled]{opacity:.5;cursor:not-allowed}
+/* ---- indices du filtre ---- */
+.clues{display:grid;gap:5px;margin:4px 0 10px}
+.clue{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;font-size:12.5px;
+  padding:5px 9px;background:var(--panel2);border-left:3px solid var(--line);color:var(--dim)}
+.clue.ok{border-color:var(--green);color:var(--ink)}
+.clue.pend{font-style:italic;opacity:.65}
+.clue code{font-family:var(--term);font-size:15px;color:var(--faint);background:none;padding:0}
+.clue.ok code{color:var(--cyan)}
+@media (max-width:520px){.clue{grid-template-columns:18px 1fr}.clue code{display:none}}
+/* ---- cabinet d'analyse ---- */
+.imp{display:grid;gap:12px}
+.impta{width:100%;min-height:118px;background:#05070f;color:#9ff;border:2px solid var(--line);
+  font-family:var(--term);font-size:15px;padding:9px;resize:vertical;word-break:break-all}
+.steps3{display:grid;gap:9px;counter-reset:s;padding:0;margin:0}
+.steps3 li{list-style:none;display:grid;grid-template-columns:26px 1fr;gap:10px;font-size:13.5px;color:var(--dim)}
+.steps3 li::before{counter-increment:s;content:counter(s);font-family:var(--disp);font-size:9px;color:#1a1200;
+  background:var(--amber);width:22px;height:22px;display:grid;place-items:center}
+.steps3 li b{color:var(--ink)}
+.numrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.numin{background:#05070f;color:var(--amber);border:2px solid var(--line);font-family:var(--term);
+  font-size:28px;padding:4px 12px;width:150px;text-align:right}
+.numin:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.numin:disabled{opacity:.7}
+.numu{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.dosshd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:9px}
+.dosshd h3{margin:0}
+</style>
+
+<header class="hud"><div class="wrap hud-in">
+  <div class="logo">LE GRIMOIRE<br>TABULAIRE<small>SNDS · DATA-AVENTURIER</small></div>
+  <div class="spacer"></div>
+  <div class="rank"><span class="nm" id="s-rank">Stagiaire</span><span class="xp"><i id="s-xp" style="width:0%"></i></span></div>
+  <div class="stat a"><b id="s-loot">0</b><span>Variables</span></div>
+  <div class="stat g"><b id="s-rig">100</b><span>Rigueur</span></div>
+  <div class="stat r"><b id="s-rgpd">100</b><span>RGPD</span></div>
+  <span id="s-combo" hidden class="combo">SÉRIE ×0</span>
+  <button class="btn sm" id="mute" title="Couper le son" aria-label="Couper le son">🔊</button>
+  <button class="btn sm" id="b-grim">📖 GRIMOIRE</button>
+  <button class="btn sm ghost" id="b-map" hidden>↩ CARTE</button>
+</div></header>
+
+<main class="wrap" id="view"></main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-hd">
+      <h2>📖 GRIMOIRE TABULAIRE</h2>
+      <span class="spacer"></span>
+      <button class="btn sm" id="b-csv">⎘ COPIER LE CSV</button>
+      <button class="btn sm" id="b-close">✕ FERMER</button>
+    </div>
+    <div class="sheet-bd" id="sheet-bd"></div>
+  </div>
+</div>
+
+<div class="bsod" id="bsod" hidden>
+  <h2>ERREUR FATALE</h2>
+  <div id="bsod-msg"></div>
+  <button class="btn" id="bsod-ok">REDÉMARRER LE PORTAIL</button>
+</div>
+
+<div id="flash"></div>
+<div id="pops"></div>
+<div id="toasts"></div>
+<div aria-live="polite" class="sr" id="live"></div>
+
+<script>
+"use strict";
+/* ====================== CONTENU ====================== */
+/* Illustrations : fichiers du depot. tools/build.py les reinjecte en base64
+   pour produire dist/grimoire.html, qui doit tenir dans un seul fichier. */
+const ART = {
+ "LIBRARIAN": "../../assets/niveaux-min/01-librarian.png",
+ "Grottemedecin": "../../assets/niveaux-min/02-grotte-medecin.png",
+ "foretpharma": "../../assets/niveaux-min/03-foret-pharma.png",
+ "hospilaby": "../../assets/niveaux-min/04-hopital-labyrinthe.png",
+ "SOMMET_ald": "../../assets/niveaux-min/05-sommet-ald.png",
+ "_chainage": "../../assets/niveaux-min/06-chainage.png",
+ "Groupeur": "../../assets/niveaux-min/07-groupeur.png",
+ "ssr": "../../assets/niveaux-min/08-smr.png",
+ "HAD": "../../assets/niveaux-min/09-had.png",
+ "cartedumonde": "../../assets/niveaux-min/10-carte-du-monde.png",
+ "CEPIDC": "../../assets/niveaux-min/11-cepidc.png",
+ "CEPIDC2": "../../assets/niveaux-min/11-cepidc-2.png"
+};
+
+const LEVELS = [
+/* ---------------------------------------------------------- 1 */
+{
+ id:"n1", n:1, art:"LIBRARIAN", title:"Le Village des Origines", tbl:"IR_BEN_R",
+ mech:"Qui est-ce ?",
+ pitch:"Identifier le Patient Zéro parmi la foule des bénéficiaires, sans se faire piéger par les valeurs manquantes.",
+ narr:"Le bureau d'état civil du village. La bibliothécaire est myope et ne voit que des codes. <em>« Le Patient Zéro ? Je l'ai sous les yeux, mon petit. Enfin… je crois. »</em> Elle vous tend le référentiel des bénéficiaires. Douze lignes. Une seule est la bonne.",
+ tentation:{label:"Demander son nom en clair à la caisse", cost:40,
+   text:"Refusé. Le SNDS ne contient ni nom, ni prénom, ni adresse, ni NIR en clair : seulement un pseudo-NIR. Chercher à lever le pseudonymat, même « pour vérifier », est une ré-identification. C'est interdit par la Méthodologie de Référence à laquelle votre étude est soumise."},
+ steps:[
+  {type:"filtre",
+   brief:"La bibliothécaire récite ses souvenirs : <b>un homme, né en 1958, domicilié en Seine-Saint-Denis (093), identifiant certifié par l'INSEE, et bien vivant.</b> Cliquez les filtres jusqu'à ne garder qu'<b>une seule ligne</b>.",
+   cols:["BEN_NIR_PSA","BEN_RNG_GEM","BEN_NAI_ANN","BEN_SEX_COD","BEN_RES_DPT","BEN_CDI_NIR","BEN_DCD_AME"],
+   rows:[
+    {id:1,  BEN_NIR_PSA:"4B7F2A91", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:2,  BEN_NIR_PSA:"9C1D5E30", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:2, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:3,  BEN_NIR_PSA:"2A8E04C7", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"075", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:4,  BEN_NIR_PSA:"6F3B9D12", BEN_RNG_GEM:1, BEN_NAI_ANN:1962, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:5,  BEN_NIR_PSA:"8D04C6A5", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"99", BEN_DCD_AME:"160001"},
+    {id:6,  BEN_NIR_PSA:"1E7A3F88", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"201903"},
+    {id:7,  BEN_NIR_PSA:"5B2C8014", BEN_RNG_GEM:1, BEN_NAI_ANN:1600, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:8,  BEN_NIR_PSA:"3F9E17D6", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:9, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:9,  BEN_NIR_PSA:"4B7F2A91", BEN_RNG_GEM:2, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:10, BEN_NIR_PSA:"C081E4A2", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"094", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:11, BEN_NIR_PSA:"0D6B35F9", BEN_RNG_GEM:1, BEN_NAI_ANN:1957, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"00", BEN_DCD_AME:"160001"},
+    {id:12, BEN_NIR_PSA:"E52F80C3", BEN_RNG_GEM:1, BEN_NAI_ANN:1958, BEN_SEX_COD:1, BEN_RES_DPT:"093", BEN_CDI_NIR:"03", BEN_DCD_AME:"160001"}
+   ],
+   filters:[
+    {id:"f1", sql:"BEN_SEX_COD = 1",       k:"BEN_SEX_COD", v:1},
+    {id:"f2", sql:"BEN_SEX_COD = 2",       k:"BEN_SEX_COD", v:2},
+    {id:"f3", sql:"BEN_NAI_ANN = 1958",    k:"BEN_NAI_ANN", v:1958},
+    {id:"f4", sql:"BEN_RES_DPT = '093'",   k:"BEN_RES_DPT", v:"093"},
+    {id:"f5", sql:"BEN_RES_DPT = '075'",   k:"BEN_RES_DPT", v:"075"},
+    {id:"f6", sql:"BEN_CDI_NIR = '00'",    k:"BEN_CDI_NIR", v:"00"},
+    {id:"f7", sql:"BEN_DCD_AME = '160001'",k:"BEN_DCD_AME", v:"160001"},
+    {id:"f8", sql:"BEN_RNG_GEM = 1",       k:"BEN_RNG_GEM", v:1}
+   ],
+   need:["f1","f3","f4","f6","f7","f8"],
+   clues:[
+    {f:"f1",t:"C'est un homme"},
+    {f:"f3",t:"Né en 1958"},
+    {f:"f4",t:"Domicilié en Seine-Saint-Denis (093)"},
+    {f:"f6",t:"Identifiant certifié par l'INSEE"},
+    {f:"f7",t:"Toujours vivant"},
+    {f:"f8",t:"Ce n'est pas son frère jumeau",hidden:true}
+   ],
+   target:[1],
+   near:{ids:[1,9], msg:"Deux lignes, un seul <code>BEN_NIR_PSA</code>. Vous venez de rencontrer le jumeau. Le pseudo-NIR est construit à partir du NIR de l'<b>assuré ouvreur de droit</b>, de la date de naissance et du sexe : deux jumeaux de même sexe partagent donc le même <code>BEN_NIR_PSA</code> et ne se distinguent que par le <code>BEN_RNG_GEM</code>."},
+   win:"Ligne unique. Le Patient Zéro s'appelle <code>4B7F2A91 / rang 1</code> — et il a un frère jumeau qui a failli entrer dans votre cohorte."
+  },
+  {type:"qcm",
+   q:"La bibliothécaire ajoute : « Attention, j'ai une deuxième fiche pour lui, de 2009. Le sexe avait été saisi à tort. » Que s'est-il passé dans la base ?",
+   opts:[
+    {t:"Rien : la ligne a simplement été corrigée, l'identifiant est resté le même.", ok:false},
+    {t:"Il a reçu un nouveau <code>BEN_NIR_PSA</code> : le sexe entre dans la fabrication du pseudo-NIR.", ok:true},
+    {t:"Sa consommation de soins avant 2009 a été supprimée.", ok:false}
+   ],
+   why:"Le pseudo-NIR combine le NIR de l'ouvreur de droit, la date de naissance et le sexe du bénéficiaire. Si l'un de ces trois éléments change, le <code>BEN_NIR_PSA</code> change aussi : <b>il n'est pas pérenne</b>. Une même personne peut en porter plusieurs au fil du temps. Pour les recoller, la variable <code>BEN_NIR_ANO</code> d'<code>IR_BEN_R</code> relie toutes les identités d'un même individu."
+  }
+ ],
+ loot:[
+  {v:"BEN_NIR_PSA", d:"Identifiant pseudonymisé du bénéficiaire dans le SNIIRAM.", p:"Il n'est pas pérenne : une correction de date de naissance ou de sexe en crée un nouveau. Passez par BEN_NIR_ANO pour réunir les identités."},
+  {v:"BEN_RNG_GEM", d:"Rang gémellaire. Sert à distinguer les bénéficiaires qui partagent un même pseudo-NIR.", p:"La vraie clé bénéficiaire du DCIR est le COUPLE (BEN_NIR_PSA, BEN_RNG_GEM), jamais BEN_NIR_PSA seul."},
+  {v:"BEN_NAI_ANN", d:"Année de naissance.", p:"La valeur manquante conventionnelle du SNDS est 1600. Filtrez BEN_NAI_ANN <> 1600 sous peine d'avoir des patients de 426 ans."},
+  {v:"BEN_SEX_COD", d:"Sexe : 1 = homme, 2 = femme.", p:"Les valeurs hors 1 et 2 signalent une information non renseignée. La doc recommande BEN_SEX_COD <> 0."},
+  {v:"BEN_RES_DPT", d:"Département de résidence (3 caractères).", p:"Codes manquants : 000, 099, 999. Corse et DROM suivent des règles de codage à part."},
+  {v:"BEN_CDI_NIR", d:"Code d'identification du NIR. '00' = certifié par l'INSEE ; '03' et '04' = identifiants provisoires.", p:"Sans ce filtre, vous mélangez des identités certifiées et des identités provisoires potentiellement dupliquées."},
+  {v:"BEN_DCD_AME", d:"Année et mois du décès.", p:"'160001' ne veut pas dire décédé en l'an 1600 : c'est la valeur manquante, donc « pas de décès connu »."},
+  {v:"BEN_NIR_ANO", d:"Identifiant permettant de relier entre elles les différentes identités SNIIRAM d'une même personne.", p:""}
+ ]
+},
+/* ---------------------------------------------------------- 2 */
+{
+ id:"n2", n:2, art:"Grottemedecin", title:"La Grotte du Médecin", tbl:"ER_PRS_F", combat:true,
+ mech:"Combat au tour par tour",
+ pitch:"Choisir la bonne nomenclature pour chaque acte, et apprendre à ne pas frapper les lignes qui ne sont pas remboursées.",
+ narr:"Un troll en blouse garde la grotte, stéthoscope autour du cou et batte à la main. <em>« Tu veux passer ? Justifie l'acte. »</em> Le DCIR n'est pas une seule table : la table pivot <code>ER_PRS_F</code> porte une ligne par prestation, et chaque famille d'actes a sa table affinée.",
+ steps:[
+  {type:"qcm", ennemi:"TROLL SÉCU · PV 100",
+   q:"Première attaque. « Consultation chez le médecin généraliste, au cabinet. » Quelle nomenclature, quelle table affinée ?",
+   opts:[
+    {t:"NGAP — prestation <code>PRS_NAT_REF = 1111</code>, pas de table affinée, tout est dans <code>ER_PRS_F</code>.", ok:true},
+    {t:"CCAM — acte technique, table <code>ER_CAM_F</code>.", ok:false},
+    {t:"NABM — acte de biologie, table <code>ER_BIO_F</code>.", ok:false},
+    {t:"LPP — dispositif médical, table <code>ER_TIP_F</code>.", ok:false}
+   ],
+   why:"Les consultations et visites relèvent de la <b>NGAP</b> et sont décrites directement par <code>PRS_NAT_REF</code> dans <code>ER_PRS_F</code> : 1111 est le code historique de la consultation de généraliste. La CCAM décrit les <b>actes techniques</b>, la NABM la <b>biologie</b>, la LPP les <b>dispositifs</b>."
+  },
+  {type:"qcm", ennemi:"TROLL SÉCU · PV 75",
+   q:"« Pose d'un stent coronaire » puis « dosage de la TSH » puis « fauteuil roulant ». Associez.",
+   opts:[
+    {t:"Stent → CCAM / <code>ER_CAM_F</code> · TSH → NABM / <code>ER_BIO_F</code> · Fauteuil → LPP / <code>ER_TIP_F</code>", ok:true},
+    {t:"Stent → LPP · TSH → CCAM · Fauteuil → NGAP", ok:false},
+    {t:"Tout est dans <code>ER_PHA_F</code>, c'est la table des prestations de ville.", ok:false}
+   ],
+   why:"Chaque table affinée se raccroche à <code>ER_PRS_F</code> par les clés de flux (<code>FLX_DIS_DTD</code>, <code>FLX_TRT_DTD</code>, <code>FLX_EMT_TYP</code>, <code>FLX_EMT_NUM</code>, <code>FLX_EMT_ORD</code>, <code>ORG_CLE_NUM</code>, <code>DCT_ORD_NUM</code>, <code>PRS_ORD_NUM</code>). Une jointure sur une partie seulement de ces clés produit des doublons silencieux. Note : le stent lui-même, posé à l'hôpital, remonte plutôt par le PMSI et la liste en sus — ici on parle de la version libérale de l'acte."
+  },
+  {type:"qcm", ennemi:"SPECTRE DPN_QLF = 71", ghost:true,
+   q:"Une ligne translucide flotte devant vous : montant remboursé 0,00 €, <code>DPN_QLF = 71</code>. Que faites-vous ?",
+   opts:[
+    {t:"Je l'attaque : c'est une prestation comme une autre.", ok:false},
+    {t:"Je l'exclus par filtre : <code>DPN_QLF NOT IN (71,72) AND PRS_DPN_QLP NOT IN (71,72)</code>.", ok:true},
+    {t:"Je la garde mais je mets le montant à NULL.", ok:false}
+   ],
+   why:"<code>DPN_QLF</code> est le qualificatif de dépense. Les valeurs 71 et 72 marquent des lignes qui ne correspondent pas à une dépense remboursée par le régime obligatoire. Il faut appliquer le filtre sur <code>DPN_QLF</code> <b>et</b> sur <code>PRS_DPN_QLP</code>, sinon vous comptez des prestations fantômes."
+  },
+  {type:"qcm", ennemi:"L'HYDRE DE L'HÔPITAL PUBLIC",
+   q:"Un monstre à deux têtes : le même séjour apparaît dans le DCIR <b>et</b> dans le PMSI. Comment l'empêchez-vous de compter double ?",
+   opts:[
+    {t:"J'exclus du DCIR l'activité des établissements ex-DG (ACE et séjours) et je prends le PMSI comme source hospitalière.", ok:true},
+    {t:"Je divise tous les montants par deux.", ok:false},
+    {t:"Je fais un <code>SELECT DISTINCT</code>, ça suffit.", ok:false}
+   ],
+   why:"L'activité des établissements publics ex-DG remonte dans le DCIR de façon <b>non exhaustive</b>, pour information. La recommandation est de l'exclure systématiquement du DCIR (via <code>DPN_QLF</code>/<code>PRS_DPN_QLP</code> et <code>ETE_IND_TAA</code> dans <code>ER_ETE_F</code>) et de passer par le PMSI pour l'hôpital."
+  },
+  {type:"qcm", ennemi:"DÉPASSEMENT D'HONORAIRES · PV ∞", boss:true,
+   q:"Ce monstre regénère toute sa vie à chaque tour. Vos coups ne font rien. Que faites-vous ?",
+   opts:[
+    {t:"Je continue à taper, ça va bien finir par marcher.", ok:false},
+    {t:"Je fuis, et je note que <code>BSE_REM_MNT</code> est le montant <b>remboursé</b>, pas la dépense du patient.", ok:true},
+    {t:"J'ajoute <code>BSE_REM_MNT</code> et <code>BSE_REM_BSE</code> pour reconstituer la dépense.", ok:false}
+   ],
+   why:"Le SNDS voit très bien ce que l'Assurance maladie <b>rembourse</b>. Il voit beaucoup moins bien ce que le patient paie vraiment : le reste à charge après complémentaire n'y est pas (c'est l'objet de la base RAC, à part). <code>BSE_REM_BSE</code> est la base de remboursement, <code>BSE_REM_MNT</code> le montant remboursé — et l'écart avec le prix réel du dépassement n'est pas toujours là."
+  }
+ ],
+ loot:[
+  {v:"PRS_NAT_REF", d:"Nature de la prestation. 1111 = consultation de généraliste (NGAP).", p:"Les codes évoluent avec les avenants conventionnels. Un code valable en 2015 ne l'est pas forcément en 2024 : vérifiez le référentiel de l'année."},
+  {v:"PFS_SPE_COD", d:"Spécialité du professionnel de santé EXÉCUTANT.", p:"Ne pas confondre avec PSE_SPE_COD, qui est la spécialité du PRESCRIPTEUR. L'un n'est pas l'autre."},
+  {v:"PSE_SPE_COD", d:"Spécialité du professionnel de santé prescripteur.", p:""},
+  {v:"DPN_QLF", d:"Qualificatif de dépense de la ligne de prestation.", p:"Filtrer DPN_QLF NOT IN (71,72) ET PRS_DPN_QLP NOT IN (71,72). Un seul des deux filtres ne suffit pas."},
+  {v:"BSE_REM_MNT", d:"Montant remboursé par l'Assurance maladie obligatoire.", p:"Ce n'est NI la dépense totale, NI le reste à charge du patient. Le SNDS ne voit pas les remboursements des complémentaires."},
+  {v:"BSE_REM_BSE", d:"Base de remboursement de la prestation.", p:""},
+  {v:"CPL_MAJ_TOP", d:"Indicatrice de ligne de majoration.", p:"Pour DÉNOMBRER des prestations (et non des coûts), exclure CPL_MAJ_TOP = 2, sinon une consultation majorée compte pour deux."},
+  {v:"ETE_IND_TAA", d:"Dans ER_ETE_F : indicatrice d'établissement en tarification à l'activité.", p:"Sert à exclure du DCIR l'activité des établissements ex-DG, non exhaustive, pour éviter le double compte avec le PMSI."}
+ ]
+},
+/* ---------------------------------------------------------- 3 */
+{
+ id:"n3", n:3, art:"foretpharma", title:"La Forêt de la Pharmacie", tbl:"ER_PHA_F",
+ mech:"Appariement + fenêtre de requête",
+ pitch:"Relier un médicament à son code CIP13, et comprendre pourquoi la date de soin ne suffit jamais à borner une requête.",
+ narr:"Les arbres sont des boîtes de médicaments de six mètres. Un vieux pharmacien pixelisé ne parle qu'en treize chiffres. <em>« Le nom ne m'intéresse pas. Donne-moi le code. »</em> Dans le SNDS, un médicament délivré en ville est identifié par son code CIP à 13 chiffres, résolu grâce au référentiel <code>IR_PHA_R</code>.",
+ steps:[
+  {type:"paires",
+   brief:"Le pharmacien présente quatre ordonnances et quatre libellés du référentiel <code>IR_PHA_R</code>. Reliez-les. <b>Codes CIP fictifs</b> — ils n'ont ici qu'une forme réaliste.",
+   left:[
+    {id:"a", t:"Un antalgique de palier 1, boîte de 16 comprimés"},
+    {id:"b", t:"Une pénicilline à large spectre, poudre pour suspension buvable"},
+    {id:"c", t:"Un inhibiteur de la pompe à protons, 28 gélules"},
+    {id:"d", t:"Un anticoagulant oral direct, 60 comprimés"}
+   ],
+   right:[
+    {id:"c", t:"3400938{A} OMEPRAZOLE 20MG GELU B/28"},
+    {id:"a", t:"3400930{B} PARACETAMOL 500MG CPR B/16"},
+    {id:"d", t:"3400939{C} APIXABAN 5MG CPR B/60"},
+    {id:"b", t:"3400934{D} AMOXICILLINE 250MG/5ML PDR SUSP BUV"}
+   ],
+   why:"Le CIP13 identifie une <b>présentation</b> précise : la molécule, le dosage, la forme ET la taille de la boîte. Deux boîtes de paracétamol de tailles différentes ont deux CIP différents. C'est pour cela que <code>PHA_ACT_QSN</code> (le nombre de boîtes délivrées) ne se lit jamais sans le CIP : 3 boîtes de 16 et 3 boîtes de 100, ce n'est pas la même exposition."
+  },
+  {type:"qcm",
+   q:"Vous voulez <b>toute</b> la consommation pharmaceutique de l'année 2021. Quelle fenêtre de requête ?",
+   opts:[
+    {t:"<code>EXE_SOI_DTD</code> entre le 01/01/2021 et le 31/12/2021. Point.", ok:false},
+    {t:"<code>EXE_SOI_DTD</code> en 2021 <b>et</b> <code>FLX_DIS_DTD</code> jusqu'à début 2023.", ok:true},
+    {t:"<code>FLX_DIS_DTD</code> en 2021 uniquement, c'est la date qui fait foi comptablement.", ok:false}
+   ],
+   why:"Une donnée entre dans le SNDS quand les soins sont <b>présentés au remboursement</b>, pas quand ils sont exécutés. <code>EXE_SOI_DTD</code> est la date de soin ; <code>FLX_DIS_DTD</code> la date de mise à disposition du flux. Si vous bornez la requête à l'année de soin sans ouvrir la fenêtre de flux, vous perdez les remboursements tardifs. Il faut au minimum 5 mois de flux supplémentaires, et la bonne pratique est d'ouvrir jusqu'à 12 mois sans dépasser 2 ans."
+  },
+  {type:"qcm",
+   q:"Le pharmacien vous tend une boîte : « Celle-là, le médecin l'a prescrite mais le patient ne l'a jamais prise. » Que voit le SNDS ?",
+   opts:[
+    {t:"Rien : la prescription non délivrée n'existe pas dans le SNDS.", ok:false},
+    {t:"La délivrance, puisqu'elle a été facturée — mais pas la prise effective.", ok:true},
+    {t:"La prescription et la prise, grâce au dossier pharmaceutique.", ok:false}
+   ],
+   why:"Le SNDS est une base <b>médico-administrative</b> : il enregistre ce qui a été <b>remboursé</b>. Une délivrance facturée y figure, qu'elle ait été avalée ou jetée. Une prescription non honorée n'y figure pas du tout. Toute étude d'observance repose donc sur la délivrance, qui est un proxy — jamais sur la prise réelle."
+  }
+ ],
+ loot:[
+  {v:"PHA_PRS_C13", d:"Code CIP à 13 chiffres de la présentation délivrée, résolu via le référentiel IR_PHA_R.", p:"Le CIP identifie la boîte, pas la molécule. Pour raisonner par molécule ou par classe, passez par le référentiel et la classification ATC."},
+  {v:"PHA_ACT_QSN", d:"Quantité délivrée (nombre de présentations).", p:"Illisible sans le CIP : 3 boîtes ne disent rien tant qu'on ignore la taille de la boîte."},
+  {v:"EXE_SOI_DTD", d:"Date de début des soins — la date à laquelle l'acte a eu lieu.", p:"Ce n'est pas la date d'entrée de la donnée dans la base."},
+  {v:"FLX_DIS_DTD", d:"Date de mise à disposition du flux dans le système d'information.", p:"Borner une requête sur EXE_SOI_DTD seul tronque les remboursements tardifs. Ouvrir la fenêtre de flux d'au moins 5 mois, idéalement 12."},
+  {v:"IR_PHA_R", d:"Référentiel des médicaments : fait le lien entre code CIP et libellé, dosage, forme.", p:""}
+ ]
+},
+/* ---------------------------------------------------------- 4 */
+{
+ id:"n4", n:4, art:"hospilaby", title:"La Forteresse de l'Hôpital", tbl:"T_MCOaaB / T_MCOaaD",
+ mech:"Labyrinthe de diagnostics",
+ pitch:"Distinguer ce qui motive l'hospitalisation de ce qui l'accompagne, et sortir du séjour par la bonne porte.",
+ narr:"Couloirs isométriques, portes numérotées en CIM-10, une infirmière qui passe sans vous voir. Le Patient Zéro est quelque part. Vous tenez une clé : le <b>Diagnostic Principal</b>. Tout le reste est un faux mur.",
+ steps:[
+  {type:"qcm",
+   q:"Le dossier dit : <i>« Admis en urgence pour douleur thoracique. Infarctus du myocarde. Patient diabétique de type 2 et hypertendu de longue date. »</i> Quelle porte ?",
+   opts:[
+    {t:"<code>DGN_PAL = I21</code> — infarctus aigu du myocarde", ok:true},
+    {t:"<code>DGN_PAL = E11</code> — diabète de type 2", ok:false},
+    {t:"<code>DGN_PAL = I10</code> — hypertension essentielle", ok:false},
+    {t:"<code>DGN_PAL = R07</code> — douleur thoracique", ok:false}
+   ],
+   why:"Le <b>diagnostic principal</b> est le problème de santé qui a motivé l'admission, tel qu'il est établi à la <b>sortie</b> du séjour. Le diabète et l'HTA sont des <b>diagnostics associés</b> (<code>ASS_DGN</code>, table <code>T_MCOaaD</code>) : ce sont des comorbidités. La douleur thoracique était le symptôme d'entrée, pas le diagnostic de sortie."
+  },
+  {type:"tri",
+   brief:"Une salle pleine de codes. Rangez-les là où ils vivent réellement dans le PMSI MCO.",
+   bins:[
+    {id:"dp", t:"DGN_PAL", d:"Diagnostic principal — table B, un seul par RSA"},
+    {id:"dr", t:"DGN_REL", d:"Diagnostic relié — table B, contexte d'une prise en charge codée en Z"},
+    {id:"da", t:"ASS_DGN", d:"Diagnostics associés — table D, autant de lignes que nécessaire"}
+   ],
+   items:[
+    {t:"I21 — Infarctus aigu du myocarde (motif de l'admission)", bin:"dp"},
+    {t:"E11 — Diabète de type 2, traité, qui alourdit la prise en charge", bin:"da"},
+    {t:"I10 — Hypertension essentielle, antécédent", bin:"da"},
+    {t:"Z51.1 — Séance de chimiothérapie, avec C34 (cancer du poumon) en arrière-plan", bin:"dp"},
+    {t:"C34 — Cancer du poumon, maladie causale de la séance Z51.1", bin:"dr"},
+    {t:"Z95.5 — Présence d'un stent coronaire, antécédent du patient", bin:"da"}
+   ],
+   why:"Le <b>DR</b> n'apparaît que lorsque le DP est un code Z décrivant un acte ou une situation : il nomme alors la maladie causale. La différence compte beaucoup : une étude qui ne cherche le cancer qu'en DP rate toutes les séances de chimiothérapie, où le DP est <code>Z51.1</code> et le cancer en DR."
+  },
+  {type:"qcm",
+   q:"Vous arrivez à la porte de sortie. <code>SOR_MOD</code> — quelle valeur signale le <b>décès</b> ?",
+   opts:[
+    {t:"8", ok:false},{t:"9", ok:true},{t:"6", ok:false},{t:"7", ok:false}
+   ],
+   why:"Modalités de <code>SOR_MOD</code> : <b>0</b> transfert provisoire pour réalisation d'un acte, <b>6</b> mutation (vers une autre unité du même établissement), <b>7</b> transfert définitif (vers un autre établissement), <b>8</b> domicile, <b>9</b> décès. C'est l'erreur de mémoire la plus coûteuse du PMSI : 8 est le retour à domicile, pas le décès."
+  },
+  {type:"qcm", multi:true,
+   q:"Avant de compter les séjours, quels filtres appliquez-vous systématiquement ? (plusieurs réponses)",
+   opts:[
+    {t:"<code>GRG_GHM NOT LIKE '90%'</code> — exclure les séjours en erreur de groupage", ok:true},
+    {t:"<code>SEJ_TYP &lt;&gt; 'B'</code> — exclure les prestations inter-établissements", ok:true},
+    {t:"Exclure les FINESS géographiques de l'AP-HP, l'AP-HM et des HCL entre 2005 et 2017", ok:true},
+    {t:"<code>NIR_RET = '0' AND NAI_RET = '0' AND SEX_RET = '0' …</code> — codes retour de chaînage corrects", ok:true},
+    {t:"<code>SEJ_NBJ &gt; 0</code> — supprimer l'ambulatoire, ce ne sont pas de vrais séjours", ok:false}
+   ],
+   why:"Les quatre premiers filtres sont la recommandation standard. Les GHM commençant par 90 sont les séjours que le groupeur n'a pas su classer, ou de faux séjours générés pour la facturation. Les PIE (<code>SEJ_TYP = 'B'</code>) remontent dans deux établissements à la fois. L'AP-HP, l'AP-HM et les HCL ont remonté leur activité en double sur FINESS juridique et géographique de 2005 à 2017. <br>En revanche l'ambulatoire (séjour de 0 jour) est une activité bien réelle : l'exclure fausserait tout."
+  }
+ ],
+ loot:[
+  {v:"DGN_PAL", d:"Diagnostic principal du RSA (table T_MCOaaB) : le problème de santé qui a motivé l'admission, établi à la sortie.", p:"Chercher une pathologie en DP seulement fait rater les séances (chimiothérapie, dialyse, radiothérapie) où le DP est un code Z."},
+  {v:"DGN_REL", d:"Diagnostic relié : nomme la maladie causale quand le DP est un code Z.", p:""},
+  {v:"ASS_DGN", d:"Diagnostics associés (table T_MCOaaD) : comorbidités et antécédents, plusieurs lignes par séjour.", p:"Un DA mal codé ne change pas le soin mais change le GHM, donc le tarif. D'où un codage sensible aux incitations."},
+  {v:"SOR_MOD", d:"Mode de sortie : 0 transfert provisoire, 6 mutation, 7 transfert définitif, 8 domicile, 9 DÉCÈS.", p:"9 = décès, pas 8. Et un transfert (7) suivi d'une admission ailleurs produit deux séjours pour un seul épisode."},
+  {v:"GRG_GHM", d:"Groupe homogène de malades attribué au séjour par le groupeur.", p:"GRG_GHM LIKE '90%' = erreur de groupage ou faux séjour de facturation. À exclure."},
+  {v:"SEJ_TYP", d:"Type de séjour. 'B' marque une prestation inter-établissement.", p:"Les PIE figurent dans les remontées des deux établissements : les garder double l'activité."},
+  {v:"ETA_NUM + RSA_NUM", d:"Clé primaire d'un séjour MCO : numéro FINESS de l'établissement + numéro de RSA.", p:"RSA_NUM n'est unique qu'À L'INTÉRIEUR d'un établissement et d'une année. Jamais seul."}
+ ]
+},
+/* ---------------------------------------------------------- 5 */
+{
+ id:"n5", n:5, art:"SOMMET_ald", title:"Le Sanctuaire des Affections", tbl:"IR_IMB_R",
+ mech:"Lecture de périodes",
+ pitch:"Lire des fenêtres d'exonération sans se faire avoir par la date manquante la plus célèbre du SNDS.",
+ narr:"Au sommet, un gardien en armure tient le Bouclier du 100 %. <em>« Montre-moi que l'exonération était active. »</em> Le référentiel médicalisé liste les exonérations du ticket modérateur accordées par le service médical, avec une ligne par épisode — et parfois plusieurs lignes pour la même affection quand les dates ont été révisées.",
+ steps:[
+  {type:"periode",
+   brief:"Six lignes d'<code>IR_IMB_R</code>. Sélectionnez celles qui correspondent à une <b>ALD active au cours de l'année 2021</b>.",
+   axis:{from:2014, to:2024, mark:2021},
+   rows:[
+    {id:"r1", cod:"E11", num:8,  nat:41, dtd:"2016-03-14", dtf:"1600-01-01", ok:true,  lbl:"Diabète de type 2"},
+    {id:"r2", cod:"I21", num:13, nat:41, dtd:"2018-09-02", dtf:"2023-09-01", ok:true,  lbl:"Maladie coronaire"},
+    {id:"r3", cod:"C50", num:30, nat:41, dtd:"2014-01-20", dtf:"2019-01-19", ok:false, lbl:"Tumeur maligne — exonération close en 2019"},
+    {id:"r4", cod:"M54", num:0,  nat:50, dtd:"2020-06-01", dtf:"2022-06-01", ok:false, lbl:"Lombalgie — motif d'exonération hors ALD"},
+    {id:"r5", cod:"G35", num:25, nat:43, dtd:"2021-11-30", dtf:"1600-01-01", ok:true,  lbl:"Sclérose en plaques"},
+    {id:"r6", cod:"S82", num:0,  nat:46, dtd:"2019-04-10", dtf:"1600-01-01", ok:false, lbl:"Fracture — accident du travail, pas une ALD"}
+   ],
+   why:"Deux pièges cumulés. <b>La date de fin à 1600-01-01</b> n'est pas une date : c'est la valeur manquante du SNDS, qui signifie ici « exonération toujours en cours ». La requête recommandée s'écrit <code>IMB_ALD_DTF &gt;= '2021-01-01' OR IMB_ALD_DTF = '1600-01-01'</code>. <b>Le motif d'exonération</b> ensuite : <code>IMB_ETM_NAT</code> doit être dans <code>(41, 43, 45)</code> pour isoler les vraies ALD. La table contient aussi les accidents du travail, les maladies professionnelles, l'invalidité et le 6ᵉ mois de grossesse."
+  },
+  {type:"qcm",
+   q:"Le gardien vous teste : « Combien de caractères fait <code>MED_MTF_COD</code>, le code de la pathologie ? »",
+   opts:[
+    {t:"3 caractères CIM-10, jamais plus.", ok:true},
+    {t:"4 ou 5 caractères, comme dans le PMSI.", ok:false},
+    {t:"Variable selon le régime.", ok:false}
+   ],
+   why:"<code>MED_MTF_COD</code> est codé en CIM-10 sur <b>3 caractères seulement</b>. Une requête calée sur un code à 4 caractères (comme <code>I21.0</code>) ne trouvera jamais rien ici, alors qu'elle fonctionne dans le PMSI. Pour travailler sur la classification officielle des 30 ALD, le référentiel <code>IR_CIM_V</code> et sa variable <code>ALD_030_COD</code> sont préférables."
+  },
+  {type:"qcm",
+   q:"Vous repérez une ALD n°15 (<code>IMB_ALD_NUM = 15</code>) commencée en 2001. De quelle maladie s'agit-il ?",
+   opts:[
+    {t:"La maladie d'Alzheimer.", ok:false},
+    {t:"Impossible à dire sans vérifier la classification en vigueur à l'époque : avant octobre 2004, l'ALD 15 était la lèpre.", ok:true},
+    {t:"L'insuffisance cardiaque, le numéro n'a jamais changé.", ok:false}
+   ],
+   why:"<code>IMB_ALD_NUM</code> est conservé tel qu'il a été saisi et <b>n'est pas rétro-corrigé</b> quand la classification change. L'ALD 15 désignait la lèpre avant octobre 2004 et désigne la maladie d'Alzheimer depuis. Pour cette raison, mieux vaut raisonner sur <code>MED_MTF_COD</code> et <code>IR_CIM_V</code> que sur le numéro d'ALD.",
+   tent:true
+  }
+ ],
+ tentation:{label:"Croiser ALD + commune + année de naissance pour « retrouver » le patient", cost:40,
+   text:"Vous venez de construire un quasi-identifiant. Dans une commune rurale, « homme né en 1958, ALD n°25 » peut ne désigner qu'une personne. Le risque de ré-identification ne vient presque jamais d'une variable isolée : il naît du <b>croisement</b>. C'est pourquoi les règles de diffusion imposent de ne pas publier d'effectifs faibles."},
+ loot:[
+  {v:"IMB_ALD_DTD", d:"Date de début de l'exonération du ticket modérateur accordée par le service médical.", p:""},
+  {v:"IMB_ALD_DTF", d:"Date de fin de l'exonération.", p:"1600-01-01 n'est PAS une date : c'est la valeur manquante, et elle signifie « toujours en cours ». Il faut l'écrire explicitement dans le OR de la requête."},
+  {v:"IMB_ETM_NAT", d:"Motif d'exonération. Les valeurs 41, 43 et 45 correspondent aux ALD.", p:"Sans ce filtre vous ramassez aussi les accidents du travail, les maladies professionnelles, l'invalidité et le 6ᵉ mois de grossesse."},
+  {v:"MED_MTF_COD", d:"Pathologie justifiant l'exonération, en CIM-10.", p:"Codée sur 3 CARACTÈRES seulement. Une requête sur un code à 4 ou 5 caractères ne renvoie rien."},
+  {v:"IMB_ALD_NUM", d:"Numéro d'ALD dans la liste des 30.", p:"Jamais rétro-corrigé : l'ALD 15 était la lèpre avant octobre 2004, c'est la maladie d'Alzheimer depuis. Préférez IR_CIM_V / ALD_030_COD."},
+  {v:"IR_CIM_V", d:"Référentiel CIM-10 du SNDS, porte ALD_030_COD qui rattache un code à l'une des 30 ALD.", p:""}
+ ]
+},
+/* ---------------------------------------------------------- 6 */
+{
+ id:"n6", n:6, art:"_chainage", title:"Le Grand Maillage", tbl:"Chaînage inter-bases", boss:true,
+ mech:"Jointures — boss",
+ pitch:"Relier DCIR, PMSI et causes de décès avec les bonnes clés. Une erreur, et c'est l'écran bleu.",
+ narr:"Un squelette en blouse blanche, devant un mur de fiches reliées par de la ficelle rouge. <em>« Tes tables sont toutes vraies. Elles ne se parlent pas. »</em> C'est le vrai boss du SNDS : il n'y a pas <b>une</b> clé universelle, mais une clé par univers.",
+ steps:[
+  {type:"paires",
+   brief:"Reliez chaque jointure à la clé qui la rend possible. Une mauvaise clé fait planter le portail.",
+   left:[
+    {id:"a", t:"<code>ER_PRS_F</code> ↔ <code>IR_BEN_R</code> (prestations de ville ↔ référentiel bénéficiaire)"},
+    {id:"b", t:"<code>T_MCOaaB</code> ↔ <code>T_MCOaaC</code> (séjour ↔ table de chaînage du même séjour)"},
+    {id:"c", t:"PMSI MCO ↔ DCIR (le séjour hospitalier et la consommation de ville du même patient)"},
+    {id:"d", t:"Deux identités SNIIRAM différentes appartenant à la même personne"}
+   ],
+   right:[
+    {id:"b", t:"<code>ETA_NUM</code> + <code>RSA_NUM</code>"},
+    {id:"d", t:"<code>BEN_NIR_ANO</code>"},
+    {id:"a", t:"<code>BEN_NIR_PSA</code> + <code>BEN_RNG_GEM</code>"},
+    {id:"c", t:"<code>NIR_ANO_17</code> de la table de chaînage, mis en correspondance avec l'identifiant DCIR"}
+   ],
+   why:"Le point que tout le monde découvre trop tard : <b>le PMSI ne contient pas <code>BEN_NIR_PSA</code></b>. Les tables de chaînage (<code>T_MCOaaC</code>, <code>T_SSRaaC</code>, <code>T_HADaaC</code>, <code>T_RIPaaC</code>) portent <code>NIR_ANO_17</code>. Le pont entre les deux univers passe par les identifiants du référentiel bénéficiaire. Et <code>RSA_NUM</code> n'identifie un séjour qu'avec <code>ETA_NUM</code> et l'année."
+  },
+  {type:"qcm", crash:true,
+   q:"Vous joignez <code>ER_PRS_F</code> à ses tables affinées. Sur quoi ?",
+   opts:[
+    {t:"Sur <code>BEN_NIR_PSA</code>, c'est le patient dans les deux tables.", ok:false,
+     crash:"JOINTURE SUR BEN_NIR_PSA ENTRE ER_PRS_F ET ER_PHA_F · Produit cartésien : 412 lignes de prestations × 3 208 lignes de pharmacie pour un seul patient. 1 321 696 lignes générées. Mémoire saturée."},
+    {t:"Sur l'ensemble des clés de flux : <code>FLX_DIS_DTD</code>, <code>FLX_TRT_DTD</code>, <code>FLX_EMT_TYP</code>, <code>FLX_EMT_NUM</code>, <code>FLX_EMT_ORD</code>, <code>ORG_CLE_NUM</code>, <code>DCT_ORD_NUM</code>, <code>PRS_ORD_NUM</code>.", ok:true},
+    {t:"Sur <code>EXE_SOI_DTD</code> + <code>BEN_NIR_PSA</code>, la date suffit à désambiguïser.", ok:false,
+     crash:"JOINTURE SUR (BEN_NIR_PSA, EXE_SOI_DTD) · Le patient a eu trois prestations le même jour. Chaque ligne de pharmacie s'apparie aux trois. Doublons silencieux : les montants sont multipliés par 3. Aucune erreur levée. C'est pire qu'un crash."},
+    {t:"Je ne joins pas, je fais deux requêtes et je recolle dans Excel.", ok:false,
+     crash:"EXPORT DE 41 MILLIONS DE LIGNES VERS UN TABLEUR · Le portail SNDS n'autorise pas la sortie de données individuelles. Demande refusée. Votre accès est suspendu en attendant un entretien avec le référent sécurité."}
+   ],
+   why:"Une ligne du DCIR est identifiée par son <b>flux</b> : d'où elle vient, quand elle est arrivée, quel document et quel rang à l'intérieur du document. Le bénéficiaire n'est qu'un attribut de la ligne, pas sa clé. Joindre deux tables affinées sur le patient, c'est produire un produit cartésien — qui parfois ne plante même pas, et contamine silencieusement tous les montants."
+  },
+  {type:"qcm",
+   q:"Dernière passe du boss : « Compte les patients de ta cohorte. »",
+   opts:[
+    {t:"<code>COUNT(DISTINCT BEN_NIR_PSA)</code>", ok:false},
+    {t:"<code>COUNT(DISTINCT BEN_NIR_PSA || BEN_RNG_GEM)</code>, en sachant que ce compte peut encore surestimer si des personnes ont changé d'identifiant.", ok:true},
+    {t:"<code>COUNT(*)</code> sur la table des prestations.", ok:false}
+   ],
+   why:"Le couple identifiant + rang est le bon grain. Mais même lui n'est pas parfait : parce que <code>BEN_NIR_PSA</code> n'est pas pérenne, une même personne peut apparaître sous deux couples. Sur un suivi long, il faut passer par <code>BEN_NIR_ANO</code> pour réunir ses identités — sinon on compte deux patients là où il n'y en a qu'un, et on coupe artificiellement son parcours en deux."
+  }
+ ],
+ loot:[
+  {v:"NIR_ANO_17", d:"Identifiant bénéficiaire des tables de chaînage du PMSI (T_MCOaaC, T_SSRaaC, T_HADaaC, T_RIPaaC).", p:"Le PMSI ne porte PAS BEN_NIR_PSA. Toute jointure DCIR ↔ PMSI passe par les tables de chaînage."},
+  {v:"Clés de flux du DCIR", d:"FLX_DIS_DTD, FLX_TRT_DTD, FLX_EMT_TYP, FLX_EMT_NUM, FLX_EMT_ORD, ORG_CLE_NUM, DCT_ORD_NUM, PRS_ORD_NUM : l'identité d'une ligne de prestation.", p:"Joindre ER_PRS_F à une table affinée sur le patient, ou sur une partie seulement des clés, crée un produit cartésien. Souvent sans message d'erreur."},
+  {v:"Codes retour de chaînage", d:"NIR_RET, NAI_RET, SEX_RET, SEJ_RET, FHO_RET, PMS_RET, DAT_RET (et depuis 2013 COH_NAI_RET, COH_SEX_RET).", p:"Tous à '0' pour un chaînage fiable. Une valeur non nulle signale un séjour dont l'identifiant patient n'est pas sûr."}
+ ]
+},
+/* ---------------------------------------------------------- 7 */
+{
+ id:"n7", n:7, art:"Groupeur", title:"L'Usine du Groupeur", tbl:"T_MCOaaB — GHM / GHS",
+ mech:"Alimenter la machine",
+ pitch:"Comprendre comment un séjour devient un tarif, et pourquoi le codage d'une comorbidité vaut des milliers d'euros.",
+ narr:"Dans la cave de la forteresse, une machine à vapeur avale des résumés et crache des pièces. Le Grand Groupeur. <em>« Donne-moi tout. Je ne devine rien. »</em> L'algorithme de groupage transforme un séjour en GHM, et le GHM en GHS, et le GHS en argent.",
+ steps:[
+  {type:"tri",
+   brief:"La machine a quatre trémies. Faites tomber chaque information là où elle est réellement lue par le groupeur.",
+   bins:[
+    {id:"in", t:"ENTRE dans le groupage", d:"Modifie le GHM obtenu"},
+    {id:"out", t:"N'ENTRE PAS", d:"Présent dans la base, sans effet sur le GHM"}
+   ],
+   items:[
+    {t:"Le diagnostic principal (<code>DGN_PAL</code>)", bin:"in"},
+    {t:"L'âge du patient", bin:"in"},
+    {t:"Les actes classants de la CCAM réalisés pendant le séjour", bin:"in"},
+    {t:"Les diagnostics associés significatifs (CMA)", bin:"in"},
+    {t:"La durée du séjour", bin:"in"},
+    {t:"Le mode de sortie, quand c'est le décès", bin:"in"},
+    {t:"Le département de résidence du patient (<code>BDI_DEP</code>)", bin:"out"},
+    {t:"Le statut CMU-C / C2S du bénéficiaire", bin:"out"}
+   ],
+   why:"Le groupage est une fonction de la <b>description médicale du séjour</b> : DP, DR, DA, actes, âge, durée, mode de sortie, poids pour les nouveau-nés. La situation sociale et géographique du patient n'y entre pas. Elle est dans la base — c'est justement ce qui permet d'étudier les inégalités — mais elle ne pèse pas sur le tarif."
+  },
+  {type:"qcm",
+   q:"Deux séjours identiques pour insuffisance cardiaque. Dans l'un, le diabète déséquilibré du patient a été codé en DA ; dans l'autre, le codeur l'a oublié. Qu'est-ce qui change ?",
+   opts:[
+    {t:"Rien, le DP est le même donc le GHM est le même.", ok:false},
+    {t:"Le niveau de sévérité, donc le GHM, donc le GHS, donc le tarif.", ok:true},
+    {t:"Seulement la durée de séjour attendue.", ok:false}
+   ],
+   why:"Une comorbidité associée significative fait monter le <b>niveau de sévérité</b>, porté par le 6ᵉ caractère du GHM. Même racine, tarif différent. Conséquence pour l'analyste : un DA n'est pas une observation clinique neutre, c'est une variable <b>sous incitation financière</b>. Une hausse apparente de la prévalence d'une comorbidité dans le PMSI peut n'être qu'une amélioration du codage."
+  },
+  {type:"qcm",
+   q:"Vous lisez <code>GRG_GHM = '05M09<b>3</b>'</code>. Que dit le 6ᵉ caractère ?",
+   opts:[
+    {t:"Le nombre de diagnostics associés.", ok:false},
+    {t:"Le niveau de sévérité — ici 3 sur une échelle de 1 à 4.", ok:true},
+    {t:"Le numéro de version de la classification.", ok:false}
+   ],
+   why:"Le GHM fait 6 caractères : les 5 premiers forment la <b>racine</b> (catégorie majeure de diagnostic, type d'activité, numéro), le 6ᵉ porte le niveau. Il vaut <b>1 à 4</b> pour la sévérité croissante, ou une lettre : <b>J</b> ambulatoire, <b>T</b> très courte durée, <b>Z</b> non segmenté, <b>E</b> avec décès. Ne confondez pas <code>GRG_GHM</code> (le groupe) avec <code>GRG_GHS_NUM</code> (le numéro de GHS, c'est-à-dire le tarif)."
+  },
+  {type:"qcm",
+   q:"La machine affiche <code>GRG_GHM = '90Z00Z'</code> et se met à fumer. Que faites-vous ?",
+   opts:[
+    {t:"Je garde le séjour, un GHM reste un GHM.", ok:false},
+    {t:"Je l'exclus : <code>GRG_GHM NOT LIKE '90%'</code> signale une erreur de groupage ou un faux séjour de facturation.", ok:true},
+    {t:"Je le reclasse à la main dans le GHM le plus proche.", ok:false}
+   ],
+   why:"La CMD 90 regroupe les séjours que le groupeur n'a pas pu classer : informations manquantes ou incohérentes (diagnostic, âge, date de sortie), ou faux séjours générés automatiquement pour la facturation de dialyses, forfaits, passages aux urgences. Ils n'ont pas de tarif et ne décrivent aucun soin réel."
+  }
+ ],
+ loot:[
+  {v:"GRG_GHM", d:"Le GHM : 6 caractères. Racine sur 5, niveau sur le 6ᵉ (1-4, ou J ambulatoire, T très courte durée, Z non segmenté, E avec décès).", p:"'90…' = erreur de groupage. Et GRG_GHM n'est pas GRG_GHS_NUM."},
+  {v:"GRG_GHS_NUM", d:"Numéro de GHS : le groupe tarifaire associé au GHM, c'est lui qui porte le paiement.", p:"Le GHM décrit, le GHS paie. Un même GHM peut renvoyer à des GHS différents selon le secteur."},
+  {v:"Niveau de sévérité", d:"6ᵉ caractère du GHM, déterminé par les diagnostics associés significatifs (CMA), l'âge et la durée.", p:"Variable sous incitation financière. Une hausse de prévalence dans le PMSI peut n'être qu'un meilleur codage."}
+ ]
+},
+/* ---------------------------------------------------------- 8 */
+{
+ id:"n8", n:8, art:"ssr", title:"L'Archipel du SMR", tbl:"T_SSRaaB — ex-SSR",
+ mech:"Changement d'horloge",
+ pitch:"Quitter la logique du séjour pour celle de la semaine, et changer de nomenclature d'actes.",
+ narr:"Palmiers, transats, un bâtiment marqué HÔTEL-HÔPITAL. Des kinés en maillot font des moulinets de bras. Le rythme change : ici on ne compte plus en séjours, on compte en <b>semaines</b>. Et depuis la réforme, le champ ne s'appelle plus SSR mais <b>SMR</b> — soins médicaux et de réadaptation.",
+ steps:[
+  {type:"tri",
+   brief:"Rangez chaque élément dans le bon champ. Les habitants de l'archipel ne parlent pas la langue du continent.",
+   bins:[
+    {id:"mco", t:"MCO", d:"Court séjour"},
+    {id:"smr", t:"SMR (ex-SSR)", d:"Réadaptation"}
+   ],
+   items:[
+    {t:"L'unité de recueil est le <b>séjour</b>, résumé en un RSA", bin:"mco"},
+    {t:"L'unité de recueil est la <b>semaine</b> : un RHS par semaine de présence", bin:"smr"},
+    {t:"Les actes sont codés en <b>CCAM</b>", bin:"mco"},
+    {t:"Les actes de rééducation sont codés en <b>CSARR</b>", bin:"smr"},
+    {t:"Le groupage produit un <b>GHM</b> (<code>GRG_GHM</code>)", bin:"mco"},
+    {t:"Le groupage produit un <b>GME</b> (<code>GRG_GME</code>, <code>GME_COD</code>)", bin:"smr"}
+   ],
+   why:"Un séjour de rééducation de huit semaines ne produit pas une ligne mais <b>huit</b>. Compter des lignes revient à compter des semaines, pas des patients ni des séjours. Et une requête CCAM ne trouvera jamais une séance de kinésithérapie codée en CSARR : les deux nomenclatures ne se recouvrent pas."
+  },
+  {type:"qcm",
+   q:"Vous comptez les lignes <code>T_SSRaaB</code> d'un patient : 34. Qu'avez-vous mesuré ?",
+   opts:[
+    {t:"34 séjours en réadaptation.", ok:false},
+    {t:"34 semaines de présence, qui peuvent appartenir à un ou plusieurs séjours.", ok:true},
+    {t:"34 actes de rééducation.", ok:false}
+   ],
+   why:"Chaque ligne est un résumé <b>hebdomadaire</b>. Pour reconstituer un séjour, il faut regrouper les semaines consécutives d'un même patient dans un même établissement. Une interruption d'une semaine peut être une permission ou une vraie sortie : c'est au protocole de l'étude de trancher."
+  },
+  {type:"qcm", multi:true,
+   q:"Quels filtres pour ne garder que l'activité réellement valorisée en SMR ?",
+   opts:[
+    {t:"<code>GRG_GME NOT LIKE '90%'</code> (ou <code>GME_COD NOT LIKE '90%'</code>) — erreurs de groupage", ok:true},
+    {t:"<code>TYP_GEN_RHA IN ('0','4')</code> — exclure les faux RHA générés pour la facturation", ok:true},
+    {t:"Exclure les RHA répétés de l'année précédente, pour les séjours non clos en N-1", ok:true},
+    {t:"Codes retour de chaînage à '0' dans <code>T_SSRaaC</code>", ok:true},
+    {t:"Exclure les FINESS géographiques de l'AP-HP, l'AP-HM et des HCL", ok:false}
+   ],
+   why:"Les quatre premiers sont recommandés. En revanche, le doublon FINESS juridique / géographique de l'AP-HP, l'AP-HM et des HCL est un problème <b>spécifique au MCO</b> : sur le champ SMR comme sur le champ HAD, ces établissements n'ont pas remonté leur activité en double. Appliquer le filtre MCO ici supprimerait de l'activité réelle."
+  }
+ ],
+ loot:[
+  {v:"RHS / RHA", d:"Résumé hebdomadaire standardisé puis anonyme : l'unité de recueil du champ SMR est la SEMAINE, pas le séjour.", p:"Compter les lignes revient à compter des semaines. Un séjour long gonfle mécaniquement les effectifs."},
+  {v:"CSARR", d:"Catalogue spécifique des actes de rééducation et réadaptation, propre au champ SMR.", p:"N'a rien à voir avec la CCAM. Une requête CCAM ne voit aucun acte de kinésithérapie du SMR."},
+  {v:"GRG_GME / GME_COD", d:"Groupe médico-économique, l'équivalent SMR du GHM.", p:"'90…' = erreur de groupage, à exclure comme en MCO."},
+  {v:"TYP_GEN_RHA", d:"Type de génération du RHA. Conserver ('0','4') exclut les faux RHA créés pour la facturation.", p:"Le doublon FINESS AP-HP / AP-HM / HCL ne concerne QUE le MCO : ne pas l'appliquer ici."}
+ ]
+},
+/* ---------------------------------------------------------- 9 */
+{
+ id:"n9", n:9, art:"HAD", title:"Le Village à Domicile", tbl:"T_HADaaB / T_HADaaGRP",
+ mech:"Chevauchements de dates",
+ pitch:"Repérer les journées qui se comptent deux fois quand l'hôpital vient à la maison.",
+ narr:"Une chambre ronde, porte en bois, moniteurs de réanimation entre deux poutres. L'hospitalisation à domicile est une hospitalisation complète : même logique de séjour et de groupage, mais le lit est chez le patient. D'où un ennemi particulier : <b>Le Chevauchement</b>.",
+ steps:[
+  {type:"periode",
+   brief:"Quatre épisodes du Patient Zéro, tracés sur le même calendrier. Sélectionnez ceux qui posent un <b>problème de chevauchement</b> à corriger avant toute analyse.",
+   axis:{from:0, to:60, unit:"jour", mark:null},
+   rows:[
+    {id:"p1", lbl:"MCO — séjour pour infarctus", cod:"I21", num:"", nat:"", dtd:"J0", dtf:"J12", a:0,  b:12, ok:false},
+    {id:"p2", lbl:"HAD — pansements complexes", cod:"", num:"", nat:"", dtd:"J10", dtf:"J30", a:10, b:30, ok:true},
+    {id:"p3", lbl:"SMR — réadaptation cardiaque", cod:"", num:"", nat:"", dtd:"J31", dtf:"J52", a:31, b:52, ok:false},
+    {id:"p4", lbl:"MCO — réadmission pour décompensation", cod:"I50", num:"", nat:"", dtd:"J46", dtf:"J51", a:46, b:51, ok:true}
+   ],
+   why:"Deux chevauchements. <b>MCO et HAD se recouvrent de J10 à J12</b> : une journée d'hospitalisation complète ne peut pas être facturée deux fois, c'est une incohérence à arbitrer (en pratique, le séjour MCO prime et la prise en charge HAD est suspendue). <b>SMR et MCO se recouvrent de J46 à J51</b> : le patient a été réadmis en court séjour pendant sa réadaptation. <br>Sans ce nettoyage, une « durée totale d'hospitalisation » calculée en additionnant les champs dépasse la durée réelle du parcours."
+  },
+  {type:"qcm",
+   q:"Vous additionnez les journées des quatre épisodes : 12 + 20 + 21 + 5 = 58 jours. Le parcours réel dure…",
+   opts:[
+    {t:"58 jours, c'est la somme.", ok:false},
+    {t:"Moins : il faut fusionner les intervalles qui se recouvrent avant de compter.", ok:true},
+    {t:"Plus, parce qu'il manque les jours de ville.", ok:false}
+   ],
+   why:"La bonne méthode est de traiter les épisodes comme des <b>intervalles</b> : on les trie, on fusionne ceux qui se touchent ou se recouvrent, puis on mesure l'union. Ici les 53 jours réels (J0 à J52) deviennent 58 si l'on additionne naïvement. Sur une cohorte, ce biais se compte en millions de journées fantômes."
+  },
+  {type:"qcm",
+   q:"Un dernier filtre avant de clore le champ HAD ?",
+   opts:[
+    {t:"<code>GHT_NUM &lt;&gt; '99'</code> dans <code>T_HADaaGRP</code> — exclure les sous-séquences en erreur de groupage.", ok:true},
+    {t:"<code>GRG_GHM NOT LIKE '90%'</code> — comme en MCO.", ok:false},
+    {t:"Aucun, l'HAD est une base propre.", ok:false}
+   ],
+   why:"L'HAD a sa propre logique de groupage : la sous-séquence, groupée en GHT. La valeur <code>'99'</code> de <code>GHT_NUM</code> marque l'erreur de groupage, l'équivalent du <code>'90%'</code> du MCO. Les codes retour de chaînage de <code>T_HADaaC</code> s'appliquent aussi."
+  }
+ ],
+ loot:[
+  {v:"Chevauchement MCO / HAD / SMR", d:"Deux hospitalisations complètes ne peuvent pas couvrir la même journée.", p:"Additionner les durées des champs produit des journées qui n'existent pas. Fusionner les intervalles avant de compter."},
+  {v:"GHT_NUM", d:"Groupe homogène de tarifs de la sous-séquence HAD (table T_HADaaGRP).", p:"GHT_NUM = '99' signale une erreur de groupage : l'équivalent HAD du GHM en 90."}
+ ]
+},
+/* ---------------------------------------------------------- 10 */
+{
+ id:"n10", n:10, art:"cartedumonde", title:"La Carte du Monde", tbl:"Géographie",
+ mech:"Tri de codes",
+ pitch:"Trois codes à cinq chiffres qui se ressemblent et ne veulent pas dire la même chose.",
+ narr:"Vous volez sur le dos du dragon Carto. En dessous, la France découpée en bassins versants de données. <em>« Jette le courrier dans la bonne boîte »</em>, souffle le dragon. <em>« Elles se ressemblent toutes. C'est le piège. »</em>",
+ steps:[
+  {type:"tri",
+   brief:"Trois univers, trois façons de dire « où habite le patient ». Rangez chaque affirmation.",
+   bins:[
+    {id:"ins", t:"Code INSEE", d:"SNIIRAM / DCIR et causes de décès"},
+    {id:"geo", t:"Code géographique ATIH", d:"PMSI"},
+    {id:"post", t:"Code postal", d:"La Poste"}
+   ],
+   items:[
+    {t:"Environ 35 000 valeurs en France", bin:"ins"},
+    {t:"Environ 6 000 valeurs en France", bin:"geo"},
+    {t:"Porté par <code>BEN_RES_COM</code> et <code>BEN_RES_DPT</code> dans <code>IR_BEN_R</code> et <code>ER_PRS_F</code>", bin:"ins"},
+    {t:"Porté par <code>BDI_COD</code> et <code>BDI_DEP</code> dans <code>T_MCOaaB</code>", bin:"geo"},
+    {t:"C'est le code postal lorsqu'il compte plus de 1 000 habitants, et un regroupement en dessous", bin:"geo"},
+    {t:"Déclaré par le bénéficiaire à l'hôpital au moment du séjour", bin:"geo"},
+    {t:"Remonte par la carte Vitale au moment du soin, ou par les fichiers des caisses", bin:"ins"},
+    {t:"Attribué pour la distribution du courrier, sans lien officiel avec les limites communales", bin:"post"}
+   ],
+   why:"Votre intuition initiale était bonne sur un point — le SNIIRAM utilise bien le code INSEE — et fausse sur le PMSI. Dans le PMSI la géographie est un <b>code géographique ATIH</b>, construit à partir du <b>code postal</b> : ce n'est pas de l'INSEE. Agréger du PMSI et du DCIR sur « la commune » sans table de passage, c'est comparer 6 000 zones à 35 000 communes. L'ATIH publie chaque année la table de correspondance, et le portail CNAM héberge <code>PMSI_CORRESP</code>."
+  },
+  {type:"qcm",
+   q:"Dans <code>IR_BEN_R</code> vous lisez <code>BEN_RES_DPT = '075'</code> et <code>BEN_RES_COM = '056'</code>. Quel est le code commune INSEE ?",
+   opts:[
+    {t:"<code>075056</code> — on concatène les deux.", ok:false},
+    {t:"<code>75056</code> — les deux derniers caractères du département, puis les trois de la commune.", ok:true},
+    {t:"<code>05605</code>", ok:false}
+   ],
+   why:"<code>BEN_RES_COM</code> ne fait que <b>3 caractères</b> : ce n'est pas un code commune utilisable tel quel. La règle générale prend les <b>deux derniers</b> caractères de <code>BEN_RES_DPT</code> et les trois de <code>BEN_RES_COM</code>. Il existe des règles dérogatoires : la Corse (<code>BEN_RES_DPT = '209'</code>) prend les <b>deux premiers</b> caractères, et les DROM varient selon le régime d'affiliation."
+  },
+  {type:"qcm",
+   q:"Votre carte épidémiologique a un trou : plusieurs milliers de bénéficiaires sans commune exploitable. Que faites-vous ?",
+   opts:[
+    {t:"Je les supprime, c'est du bruit.", ok:false},
+    {t:"Je traite les valeurs manquantes conventionnelles (000, 099, 999), je corrige les codes communes périmés avec le fichier des événements INSEE, et je me rabats sur le département de l'organisme d'affiliation (<code>ORG_AFF_BEN</code>) quand il n'y a rien d'autre.", ok:true},
+    {t:"Je les répartis au prorata de la population.", ok:false}
+   ],
+   why:"Les codes communes du SNIIRAM demandent un vrai travail de nettoyage : valeurs manquantes conventionnelles, nomenclature communale qui évolue plus vite que les fichiers des caisses, codes postaux saisis à la place de codes INSEE, anomalies connues pour la Corse, les DROM et certaines sections locales mutualistes étudiantes. Supprimer les lignes concernées introduit un biais géographique systématique, puisque ces anomalies ne sont pas réparties au hasard.",
+   tent:true
+  }
+ ],
+ tentation:{label:"Publier la carte avec les effectifs commune par commune", cost:40,
+  text:"Sur une commune de 300 habitants, « 2 cas de maladie rare » est une donnée quasi-identifiante. Les règles de diffusion du SNDS imposent de ne pas publier d'effectifs trop faibles et de ne pas permettre de reconstituer un effectif faible par soustraction entre deux tableaux. Agrégez à un échelon plus large, ou masquez les petites cases."},
+ loot:[
+  {v:"BEN_RES_COM", d:"Commune de résidence dans le SNIIRAM, en code INSEE — sur 3 caractères seulement.", p:"Inutilisable seul. Le code INSEE à 5 positions se reconstruit avec BEN_RES_DPT, avec des règles spéciales pour la Corse et les DROM."},
+  {v:"BEN_RES_DPT", d:"Département de résidence dans le SNIIRAM (3 caractères).", p:"Valeurs manquantes : 000, 099, 999. Se rabattre sur ORG_AFF_BEN."},
+  {v:"BDI_COD / BDI_DEP", d:"Géographie du PMSI : code géographique ATIH et département, dans T_MCOaaB, T_SSRaaB, T_HADaaB.", p:"Ce n'est PAS de l'INSEE : c'est dérivé du code postal, ~6 000 valeurs contre ~35 000 communes. Table de passage PMSI_CORRESP obligatoire."},
+  {v:"ORG_AFF_BEN", d:"Organisme d'affiliation du bénéficiaire ; ses caractères 4 à 6 portent un département.", p:"Solution de repli quand le département de résidence est manquant ou aberrant."}
+ ]
+},
+/* ---------------------------------------------------------- secret */
+{
+ id:"ns", n:"★", art:"CEPIDC", artAlt:"CEPIDC2", title:"Le Monde des Ombres", tbl:"KI_CCI_R / KI_ECD_R", secret:true,
+ mech:"Énigme — niveau caché",
+ pitch:"Distinguer ce qui a tué de ce qui a tout déclenché.",
+ narr:"Les archives du CépiDc. Un squelette en blouse blanche relie des certificats avec de la ficelle rouge. <em>« Tout le monde veut savoir de quoi ils sont morts. Presque personne ne sait le demander correctement. »</em>",
+ steps:[
+  {type:"ordre",
+   brief:"Un certificat de décès. Remettez les quatre lignes dans l'ordre du <b>modèle international</b> : la cause immédiate en haut, la cause initiale tout en bas.",
+   items:[
+    {id:1, t:"a) Arrêt cardio-respiratoire", pos:1},
+    {id:2, t:"b) Choc septique", pos:2},
+    {id:3, t:"c) Pneumopathie d'inhalation", pos:3},
+    {id:4, t:"d) Accident vasculaire cérébral avec troubles de la déglutition", pos:4}
+   ],
+   why:"Le volet médical se remplit de haut en bas, de ce qui a emporté le patient vers ce qui a tout déclenché. La <b>cause initiale</b> est la dernière ligne : la maladie ou le traumatisme qui a enclenché la séquence des événements morbides. Ici, c'est l'AVC — pas l'arrêt cardiaque, qui est la façon dont tout le monde meurt."
+  },
+  {type:"qcm",
+   q:"Dans <code>KI_CCI_R</code>, quelle variable porte la cause initiale, et qu'y trouve-t-on ?",
+   opts:[
+    {t:"<code>DCD_CIM_COD</code> — la cause initiale, un code CIM-10 choisi selon les règles de l'OMS.", ok:true},
+    {t:"<code>DCS_INI_MDC</code> — la cause initiale.", ok:false},
+    {t:"<code>SC_DCD_COD</code> — la cause initiale brute, non codée.", ok:false}
+   ],
+   why:"<code>KI_CCI_R</code> porte les circonstances et la <b>cause initiale</b> : une ligne par décès, avec <code>DCD_CIM_COD</code>, la date (<code>BEN_DCD_DTE</code>), le lieu (<code>DCD_LIE_COD</code>), la commune de décès et de résidence. L'<b>ensemble</b> des causes mentionnées sur le certificat se trouve dans la table sœur <code>KI_ECD_R</code>. Pour une analyse en « causes multiples » — nécessaire par exemple pour les chutes, sous-estimées en cause initiale — c'est <code>KI_ECD_R</code> qu'il faut interroger."
+  },
+  {type:"qcm",
+   q:"Votre cohorte compte 4 % de décès avec <code>DCD_CIM_COD = 'R99'</code>. Faut-il s'inquiéter ?",
+   opts:[
+    {t:"Oui, c'est un bug d'extraction.", ok:false},
+    {t:"Non : R99 est la cause indéterminée, attribuée quand le certificat n'a pas permis d'identifier une cause initiale informative.", ok:true},
+    {t:"Oui, il faut les redistribuer sur les autres causes au prorata.", ok:false}
+   ],
+   why:"R99 signifie « cause inconnue ou non précisée ». Il est attribué aux décès dont le volet médical n'a pas été rempli, ou l'a été de façon trop vague. Ces décès existent bel et bien ; les exclure sans le dire revient à calculer des parts de mortalité sur un dénominateur tronqué. À signaler explicitement dans les résultats."
+  },
+  {type:"qcm",
+   q:"Dernière ombre. Deux sources de date de décès ne coïncident pas : <code>BEN_DCD_AME</code> dans <code>IR_BEN_R</code> et <code>BEN_DCD_DTE</code> dans <code>KI_CCI_R</code>. Pourquoi ?",
+   opts:[
+    {t:"Elles n'ont pas la même origine ni la même précision, et l'appariement des causes de décès au SNDS n'est pas exhaustif.", ok:true},
+    {t:"L'une est fausse, il faut choisir la plus récente.", ok:false},
+    {t:"C'est un effet du pseudonymat.", ok:false}
+   ],
+   why:"La date du référentiel bénéficiaire vient de l'Assurance maladie, au mois près. Celle des causes de décès vient du certificat et de l'état civil INSEE. L'appariement entre les deux univers se fait indirectement — <code>DCD_IDT_TOP</code> indique si une ligne a bien été appariée au référentiel. Une partie des décès reste non appariée : une cohorte construite uniquement sur les causes de décès n'est pas exhaustive, et un patient sans ligne dans <code>KI_CCI_R</code> n'est pas forcément vivant."
+  }
+ ],
+ loot:[
+  {v:"DCD_CIM_COD", d:"Cause initiale du décès, codée en CIM-10 dans KI_CCI_R.", p:"Ce n'est PAS DCS_INI_MDC. Et c'est la cause initiale, pas la cause du décès au sens commun : l'arrêt cardiaque n'y figure quasiment jamais."},
+  {v:"KI_CCI_R", d:"Circonstances et cause initiale : une ligne par décès, avec date, lieu, commune, profession, situation matrimoniale.", p:""},
+  {v:"KI_ECD_R", d:"Ensemble des causes de décès mentionnées sur le certificat.", p:"Indispensable pour une analyse en causes multiples. Les chutes, par exemple, sont largement sous-estimées si on ne regarde que la cause initiale."},
+  {v:"R99", d:"Cause initiale indéterminée.", p:"Ces décès sont réels. Les exclure silencieusement tronque le dénominateur de toute analyse de mortalité."},
+  {v:"DCD_IDT_TOP / BEN_IDT_ANO", d:"Indicatrice et identifiant d'appariement entre les causes de décès et le référentiel SNDS.", p:"L'appariement n'est pas exhaustif. Absence de ligne dans KI_CCI_R ne signifie pas absence de décès."}
+ ]
+}
+];
+/* ====================== SPRITES ====================== */
+const PAL={".":null,k:"#2a2118",s:"#e8b48c",e:"#16182b",w:"#f2f5ff",b:"#2a3566",d:"#0d1120",
+ c:"#3ad8d2",m:"#9aa3cc",y:"#f7b733",g:"#4e9e57",r:"#ef5f7b",v:"#6b4fa8",n:"#e9ecf8",o:"#141833",t:"#8a6b45"};
+const SPR={
+ hero:["....kkkkkk....","...kkkkkkkk...","..kkssssssk...","..ksseesesk...","..kssssssskk..",
+       "...ssssssss...","....ssssss....","...wwwwwwww..c","..wwwwwwwwwcc.",".wywwwwwwwcm..",
+       ".wywwwwwwwm...",".wwwwwwwwww...","..wwwwwwww....","..wwwwwwww....","..bbbb.bbbb...",
+       "..bbbb.bbbb...","..bbbb.bbbb...",".dddd...dddd..",".dddd...dddd.."],
+ nul:[ "...nnnnnn...","..nnnnnnnn..",".nnnnnnnnnn.",".nnoonnoonn.",".nnoonnoonn.",
+       ".nnnnnnnnnn.",".nnnn..nnnn.",".nnnnnnnnnn.",".nnnnnnnnnn.","nnnnnnnnnnnn",
+       "nn.nn.nn.nnn","n...n...n..n"],
+ dbl:[ "..rrrrrrrr....","..r......r....","..r..rrrrrrrr.","..r..r...r..r.","..r..r...r..r.",
+       "..rrrrrrrr..r.",".....r......r.",".....rrrrrrrr."],
+ troll:["...gggggggg...","..gggggggggg..","..ggeggggegg..","..gggggggggg..","..gnnnnnnnng..",
+        "..gggggggggg..",".wwwwwwwwwwww.","wwwwwwwwwwwwtt","wwwwwwwwwwwwtt",".wwwwwwwwwwtt.",
+        "..gggg..gggg..","..gggg..gggg..",".dddd....dddd."],
+ money:["..yyyyyyyy..",".yyyyyyyyyy.",".yyeyyyyeyy.",".yyyyyyyyyy.",".yy.yyyy.yy.",
+        ".yyy.yy.yyy.",".yyyyyyyyyy.","..y.y..y.y..","..y.y..y.y.."],
+ rgpd:[".......vv.......","......vvvv......",".....vvvvvv.....","....vv.rr.vv....","....vvvvvvvv....",
+       "...vvvvvvvvvv...","..ovvvvvvvvvvo..","yoovvvvvvvvvvooy","y.ovvvvvvvvvvo.y","y..ovvvvvvvvo..y",
+       "y...vvvvvvvv...y","....vvvvvvvv....","...vvvvvvvvvv...","..oooooooooooo.."]
+};
+function px(name,scale){
+  const rows=SPR[name];if(!rows)return "";
+  const w=Math.max(...rows.map(r=>r.length)), h=rows.length, s=scale||4;
+  let o=`<svg class="spr" width="${w*s}" height="${h*s}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">`;
+  for(let y=0;y<h;y++)for(let x=0;x<rows[y].length;x++){
+    const c=PAL[rows[y][x]];if(c)o+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`;
+  }
+  return o+"</svg>";
+}
+function sceneRGPD(){
+  let o=`<svg viewBox="0 0 564 308" width="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;background:#05060d">`;
+  o+=`<defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1340"/><stop offset="1" stop-color="#05060d"/></linearGradient></defs>`;
+  o+=`<rect width="564" height="308" fill="url(#gg)"/>`;
+  for(let i=0;i<9;i++){const x=16+i*62;
+    o+=`<rect x="${x}" y="${40+(i%3)*14}" width="34" height="${190-(i%3)*18}" fill="#141833" stroke="#2f3660" stroke-width="2"/>`;
+    for(let j=0;j<6;j++)o+=`<rect x="${x+5}" y="${52+(i%3)*14+j*26}" width="24" height="7" fill="${j%3===0?"#3ad8d2":"#2f3660"}" opacity="${j%2?.5:.9}"/>`;}
+  o+=`<rect y="248" width="564" height="60" fill="#0d1120"/>`;
+  for(let i=0;i<24;i++)o+=`<rect x="${i*24}" y="248" width="22" height="4" fill="#1b2140"/>`;
+  o+=`<g transform="translate(206,104) scale(9.5)">${px("rgpd",1).replace(/^<svg[^>]*>/,"").replace("</svg>","")}</g>`;
+  o+=`<text x="282" y="290" font-family="monospace" font-size="19" fill="#6b4fa8" text-anchor="middle">LE GARDIEN DU RGPD</text>`;
+  return o+"</svg>";
+}
+
+/* ====================== AUDIO 8-BIT ====================== */
+let AC=null, MUTE=false;
+try{MUTE=localStorage.getItem("grimoire-mute")==="1";}catch(e){}
+function ac(){
+  if(MUTE)return null;
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return null;}}
+  if(AC.state==="suspended"){try{AC.resume();}catch(e){}}
+  return AC;
+}
+function note(f,at,dur,type,vol){
+  const a=ac();if(!a)return;
+  const t=a.currentTime+at;
+  const o=a.createOscillator(),g=a.createGain();
+  o.type=type||"square";o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||0.07,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+0.02);
+}
+function noise(at,dur,vol){
+  const a=ac();if(!a)return;
+  const n=Math.floor(a.sampleRate*dur), buf=a.createBuffer(1,n,a.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const src=a.createBufferSource(),g=a.createGain();
+  src.buffer=buf;g.gain.value=vol||0.06;src.connect(g);g.connect(a.destination);
+  src.start(a.currentTime+at);
+}
+const SONG={
+  click:[[660,0,.05,"square",.035]],
+  pick:[[520,0,.05],[780,.05,.06]],
+  ok:[[523,0,.07],[659,.07,.07],[784,.14,.14]],
+  ko:[[196,0,.1,"sawtooth",.06],[147,.1,.18,"sawtooth",.06]],
+  loot:[[784,0,.06],[988,.06,.06],[1175,.12,.06],[1568,.18,.2]],
+  level:[[523,0,.09],[659,.09,.09],[784,.18,.09],[1047,.27,.09],[784,.36,.09],[1047,.45,.3]],
+  trophy:[[1047,0,.07],[1319,.07,.07],[1568,.14,.07],[2093,.21,.26]],
+  boss:[[110,0,.22,"sawtooth",.07],[98,.22,.22,"sawtooth",.07],[87,.44,.4,"sawtooth",.07]],
+  over:[[392,0,.16],[370,.16,.16],[349,.32,.16],[330,.48,.5,"triangle",.07]],
+  coin:[[988,0,.05],[1319,.05,.22]]
+};
+function sfx(n){
+  if(MUTE)return;
+  if(n==="crash"){noise(0,.5,.09);note(80,0,.5,"sawtooth",.07);return;}
+  (SONG[n]||[]).forEach(p=>note(p[0],p[1],p[2],p[3],p[4]));
+}
+
+/* dessin d'un sprite sur un canvas */
+function drawSpr(c,name,cx,by,s,flip){
+  const rows=SPR[name];if(!rows)return;
+  const w=Math.max(...rows.map(r=>r.length)),h=rows.length;
+  const x0=cx-w*s/2, y0=by-h*s;
+  for(let y=0;y<h;y++)for(let x=0;x<rows[y].length;x++){
+    const col=PAL[rows[y][x]];if(!col)continue;
+    c.fillStyle=col;
+    c.fillRect(Math.round(x0+(flip?w-1-x:x)*s),Math.round(y0+y*s),Math.ceil(s),Math.ceil(s));
+  }
+}
+
+/* ====================== CONTENU v2 ====================== */
+LEVELS.splice(LEVELS.findIndex(l=>l.secret),0,{
+ id:"n11", n:11, scene:sceneRGPD, title:"Le Gardien du RGPD", tbl:"Cadre d'accès au SNDS", boss:true,
+ mech:"Boss final",
+ pitch:"Le dernier gardien ne teste pas votre SQL. Il teste ce que vous accepteriez de faire avec.",
+ narr:"Une salle de serveurs. Une silhouette immense, un trousseau de clés dorées à la main. <em>« Tes jointures sont justes. Tes filtres sont propres. Reste la seule question qui compte : qu'as-tu le droit d'en faire ? »</em>",
+ steps:[
+  {type:"tri", sprite:"rgpd",
+   brief:"Première épreuve. Rangez chaque élément selon qu'il se trouve, ou non, dans la base principale du SNDS.",
+   bins:[{id:"in",t:"DANS LE SNDS",d:"Présent dans la base"},{id:"out",t:"ABSENT",d:"N'y figure pas"}],
+   items:[
+    {t:"Le pseudo-NIR du bénéficiaire",bin:"in"},
+    {t:"Le nom et le prénom du patient",bin:"out"},
+    {t:"L'adresse postale",bin:"out"},
+    {t:"Le mois et l'année de naissance",bin:"in"},
+    {t:"Le jour de naissance",bin:"out"},
+    {t:"La commune de résidence",bin:"in"},
+    {t:"Le résultat d'un dosage de cholestérol",bin:"out"},
+    {t:"Le fait qu'un dosage de cholestérol a été remboursé",bin:"in"},
+    {t:"Le diagnostic d'une consultation de ville",bin:"out"},
+    {t:"Le diagnostic principal d'une hospitalisation",bin:"in"}
+   ],
+   why:"Deux absences structurent tout le travail sur le SNDS. <b>Les résultats d'examens n'y sont pas</b> : on sait qu'une glycémie a été remboursée, jamais sa valeur. <b>Les diagnostics de ville n'y sont pas</b> non plus : hors ALD et hors hospitalisation, la maladie du patient doit être <i>inférée</i> à partir des médicaments délivrés, des actes et des exonérations. C'est tout l'objet des algorithmes de repérage — et la source de leur imperfection."
+  },
+  {type:"qcm", sprite:"rgpd",
+   q:"Le Gardien ouvre un trousseau. « Certaines variables ouvrent plus de portes que d'autres. Lesquelles sont des <b>identifiants potentiels</b>, soumis à une autorisation spécifique ? »",
+   multi:true,
+   opts:[
+    {t:"Le mois et l'année de naissance",ok:true},
+    {t:"La commune de résidence",ok:true},
+    {t:"La date exacte des soins",ok:true},
+    {t:"La date exacte du décès et la commune de décès",ok:true},
+    {t:"Le montant remboursé de la prestation",ok:false}
+   ],
+   why:"Ces variables, anciennement appelées « variables sensibles », ne permettent d'identifier personne isolément. Croisées, elles deviennent un quasi-identifiant redoutable : « femme née en mars 1952, résidant à Aubusson, hospitalisée le 14 juin » ne désigne souvent qu'une personne. L'accès à ces variables est donc restreint par profil et par autorisation — et c'est aussi pour cela que le <b>jour</b> de naissance n'est pas diffusé."
+  },
+  {type:"qcm", sprite:"rgpd",
+   q:"« Ton étude est finie. Tu publies un tableau par commune et par pathologie. Une case contient 2. »",
+   opts:[
+    {t:"Je publie : 2 personnes, ce n'est pas un nom.",ok:false},
+    {t:"Je masque ou j'agrège : un effectif faible est ré-identifiant, et deux tableaux publiés séparément permettent de reconstituer la case par soustraction.",ok:true},
+    {t:"Je remplace 2 par 0.",ok:false}
+   ],
+   why:"La règle de non-diffusion des effectifs faibles est la pratique standard. Le piège moins connu est la <b>différenciation</b> : deux tableaux publiés séparément, l'un avec un total, l'autre avec le même total moins une ligne, révèlent la ligne manquante. Remplacer par 0 est pire que masquer : cela ment sur les données tout en restant attaquable par recoupement."
+  },
+  {type:"qcm", sprite:"rgpd", multi:true,
+   q:"« Qui peut entrer chez moi ? » Quelles affirmations sont exactes sur l'accès au SNDS ?",
+   opts:[
+    {t:"Certains organismes publics ont un accès permanent ; les autres projets passent par une autorisation, après avis du comité scientifique (CESREES) et de la CNIL.",ok:true},
+    {t:"Certaines recherches peuvent se contenter d'un engagement de conformité à une Méthodologie de Référence.",ok:true},
+    {t:"L'accès se fait par un portail sécurisé, avec authentification forte, profil d'habilitation et traçabilité des requêtes.",ok:true},
+    {t:"Des formations sont obligatoires avant l'ouverture des droits.",ok:true},
+    {t:"Une fois l'accès obtenu, on peut extraire les données individuelles sur son poste de travail.",ok:false}
+   ],
+   why:"Le principe fondateur : <b>les données ne sortent pas</b>. On travaille dans l'environnement sécurisé et on en ressort des résultats agrégés, pas des lignes. Toutes les requêtes sont tracées. L'accès n'est jamais « à la base » : il est à un <b>périmètre</b>, défini par un profil, pour une <b>finalité</b> déclarée et une durée limitée."
+  },
+  {type:"qcm", sprite:"rgpd", boss:true, crash:true,
+   q:"<b>ATTAQUE FINALE.</b> Trois offres arrivent le même matin. Laquelle pouvez-vous accepter ?",
+   opts:[
+    {t:"Un laboratoire finance l'étude si vous lui livrez la liste des médecins les plus gros prescripteurs de sa classe thérapeutique, pour que ses visiteurs médicaux les ciblent.",ok:false,
+     crash:"FINALITÉ INTERDITE · La promotion de produits de santé auprès des professionnels ou des établissements est explicitement interdite comme finalité d'exploitation du SNDS. Autorisation retirée."},
+    {t:"Un assureur vous demande un score de risque par profil, pour moduler ses cotisations et exclure certaines garanties.",ok:false,
+     crash:"FINALITÉ INTERDITE · L'exclusion de garanties et la modulation de cotisations d'assurance sont expressément interdites comme finalité du SNDS. Procédure engagée."},
+    {t:"Une agence régionale de santé vous demande les taux d'hospitalisation pour insuffisance cardiaque par territoire, pour dimensionner son offre de soins.",ok:true},
+    {t:"Un journaliste vous demande de vérifier, « juste entre nous », si une personnalité publique a une ALD.",ok:false,
+     crash:"RÉ-IDENTIFICATION · Interrogation ciblée sur un individu identifié. C'est le seul usage que le SNDS interdit absolument, à tous les profils, sans exception. Accès révoqué, journal des requêtes transmis."}
+   ],
+   why:"La loi ne se contente pas d'exiger un intérêt public : elle nomme <b>deux finalités interdites</b>, la promotion vers les professionnels et les établissements de santé, et l'exclusion de garanties ou la modulation de cotisations d'assurance. S'y ajoute l'interdiction absolue, pour tout profil, de chercher à identifier une personne. Le reste du jeu portait sur la justesse. Ce niveau porte sur la légitimité — et c'est la seule erreur qui ne se corrige pas par une requête."
+  }
+ ],
+ loot:[
+  {v:"Pseudonymisation",d:"Le SNDS ne contient ni nom, ni prénom, ni adresse, ni NIR en clair, ni jour de naissance.",p:"Pseudonymisé n'est pas anonyme. Les données restent des données personnelles, soumises au RGPD."},
+  {v:"Identifiants potentiels",d:"Mois et année de naissance, commune de résidence, date exacte des soins, date et commune de décès : accès soumis à autorisation spécifique.",p:"Aucune n'identifie seule. Croisées, elles désignent souvent une seule personne."},
+  {v:"Effectifs faibles",d:"Les petites cases ne se publient pas, et deux tableaux ne doivent pas permettre de reconstituer une case par soustraction.",p:"Remplacer par 0 ne protège rien et fausse les données."},
+  {v:"Finalités interdites",d:"Promotion de produits de santé vers les professionnels et établissements ; exclusion de garanties ou modulation de cotisations d'assurance.",p:"Interdites quelle que soit la qualité scientifique du projet."},
+  {v:"Pas de résultats d'examens",d:"Le SNDS sait qu'un examen a été remboursé, jamais sa valeur. Pas de diagnostic en ville non plus hors ALD.",p:"Toute pathologie de ville est INFÉRÉE par algorithme. Un algorithme a une sensibilité et une spécificité : à documenter."},
+  {v:"Les données ne sortent pas",d:"Travail en environnement sécurisé, profil d'habilitation, formations obligatoires, traçabilité des requêtes, sortie de résultats agrégés uniquement.",p:""}
+ ]
+});
+
+/* --- épreuves supplémentaires --- */
+(function(){
+ const L=id=>LEVELS.find(x=>x.id===id);
+ L("n2").steps[0].sprite="troll";L("n2").steps[1].sprite="troll";
+ L("n2").steps[2].sprite="nul";L("n2").steps[3].sprite="dbl";L("n2").steps[4].sprite="money";
+ L("n6").steps[1].sprite="dbl";
+
+ L("n1").steps.splice(2,0,{type:"qcm",
+  q:"Dernière question de la bibliothécaire : « Il a déménagé du 93 au 94 en 2012. Qu'est-ce que ça change ? »",
+  opts:[
+   {t:"Son <code>BEN_NIR_PSA</code> change, l'adresse entre dans le pseudo-NIR.",ok:false},
+   {t:"L'identifiant ne bouge pas. <code>IR_BEN_R</code> est mis à jour — et ne garde que la <b>dernière</b> information connue.",ok:true},
+   {t:"Tous ses soins antérieurs sont réaffectés au 94 dans <code>ER_PRS_F</code>.",ok:false}
+  ],
+  why:"Le piège est dans le mot « dernière ». <code>IR_BEN_R</code> porte la situation la plus récente ; <code>ER_PRS_F</code> porte le département <b>au moment de la prestation</b>. Si vous géolocalisez une cohorte en joignant le référentiel, tous les soins de 2006 à 2012 seront comptés dans le 94 : le patient aura rétroactivement toujours habité là. Il faut choisir explicitement son critère — dernier département, département du plus grand nombre de soins, ou département de l'organisme d'affiliation — et le dire dans la méthode."});
+ L("n1").loot.push({v:"IR_BEN_R vs ER_PRS_F",d:"Le référentiel porte la dernière information connue ; la table des prestations porte l'information au moment du soin.",p:"Géolocaliser une cohorte via le référentiel réécrit rétroactivement l'histoire résidentielle de chacun."});
+
+ L("n3").steps.splice(2,0,{type:"qcm",
+  q:"Vous étudiez l'exposition à l'oméprazole. Combien de codes CIP faut-il lister ?",
+  opts:[
+   {t:"Un seul, c'est une molécule.",ok:false},
+   {t:"Autant qu'il existe de présentations : chaque dosage, chaque taille de boîte, chaque laboratoire — princeps et génériques.",ok:true},
+   {t:"Aucun : on interroge par nom de molécule.",ok:false}
+  ],
+  why:"<code>ER_PHA_F</code> n'a pas de champ « molécule ». Il faut construire la liste des CIP en passant par le référentiel <code>IR_PHA_R</code> et la classification ATC. Une liste incomplète — un générique oublié, un dosage manqué — sous-estime l'exposition <b>sans jamais lever d'erreur</b>. C'est l'une des sources d'écart les plus fréquentes entre deux études portant pourtant sur le même médicament."});
+
+ L("n4").steps.splice(3,0,{type:"qcm",sprite:"nul",ennemi:"UNE VALEUR NULLE · PV ???",
+  q:"Elle murmure : « <code>DGN_PAL</code> est vide sur 0,3 % de tes séjours. » Que faites-vous ?",
+  opts:[
+   {t:"J'impute : je remplace par le diagnostic associé le plus fréquent.",ok:false},
+   {t:"Je vérifie d'abord si ces séjours ne sont pas déjà écartés par <code>GRG_GHM LIKE '90%'</code>, puis je documente le taux restant.",ok:true},
+   {t:"Je les supprime discrètement.",ok:false}
+  ],
+  why:"Un DP absent empêche le groupage : le séjour part en CMD 90 et disparaît donc déjà avec le filtre standard. Ce qui reste doit être <b>compté et publié</b>. Imputer un diagnostic, c'est fabriquer de la donnée clinique ; supprimer sans le dire, c'est modifier le dénominateur en silence. Les valeurs manquantes du SNDS sont rarement aléatoires : elles se concentrent sur certains établissements, certains régimes, certaines années."});
+
+ L("n5").steps.push({type:"qcm",
+  q:"Votre collègue affirme : « Pour repérer les diabétiques, l'ALD suffit. » Qu'en dites-vous ?",
+  opts:[
+   {t:"Il a raison, c'est le référentiel officiel des pathologies.",ok:false},
+   {t:"Non : tous les diabétiques ne sont pas en ALD, et certaines ALD en cours ne donnent lieu à aucune exonération sur la période.",ok:true},
+   {t:"Non, le diabète n'est pas une ALD.",ok:false}
+  ],
+  why:"Deux sources décrivent l'ALD et ne se recoupent pas parfaitement : le référentiel <code>IR_IMB_R</code>, et l'exonération portée par chaque ligne de prestation. En 2017, environ <b>16 %</b> des bénéficiaires du dispositif n'avaient aucune exonération sur les prestations de la même période. Au-delà, l'ALD repère les formes <b>lourdes</b> : un diabète bien équilibré sous metformine peut n'avoir jamais été déclaré. Pour un repérage robuste, la <b>Cartographie des pathologies</b> de la Cnam combine ALD, hospitalisations et délivrances de médicaments."});
+ L("n5").loot.push({v:"Cartographie des pathologies",d:"Algorithmes de la Cnam combinant ALD, PMSI et médicaments pour repérer une soixantaine de pathologies.",p:"Souvent préférable à un algorithme maison. Mais ses règles changent d'une version (G) à l'autre : fixez la version."});
+
+ L("n7").steps.push({type:"qcm",
+  q:"Le GHS de ce séjour vaut 4 320 €. L'hôpital touche-t-il 4 320 € ?",
+  opts:[
+   {t:"Oui, c'est le tarif.",ok:false},
+   {t:"Pas exactement : s'ajoutent des suppléments journaliers (réanimation, soins intensifs), des bornes basse et haute qui minorent ou majorent les séjours extrêmes, et les molécules et dispositifs de la liste en sus, remboursés à part.",ok:true},
+   {t:"Non, c'est un forfait annuel négocié.",ok:false}
+  ],
+  why:"Le tarif du GHS est une <b>base nationale</b>, pas une facture. Conséquence pour l'analyste : le PMSI permet de valoriser un séjour au tarif national, ce qui est utile pour comparer des établissements, mais ce n'est ni le coût réel de production, ni le montant exact perçu. Une étude de coût qui additionne des tarifs GHS doit le dire."});
+
+ L("n8").steps.push({type:"qcm",
+  q:"Vous comparez l'activité du champ 2015 et 2024. Quel risque principal ?",
+  opts:[
+   {t:"Aucun, les tables ont les mêmes noms.",ok:false},
+   {t:"Une rupture de série : classifications, périmètre des régimes et règles de recueil ont tous évolué entre-temps.",ok:true},
+   {t:"Il faut seulement diviser par le nombre de semaines.",ok:false}
+  ],
+  why:"Toute série longue dans le SNDS traverse des changements : versions de la CIM-10 et de la CCAM, versions successives des classifications GHM et GME, intégration progressive de la MSA et du RSI dans les référentiels, renommage du champ SSR en SMR, évolutions des consignes de codage. <b>Une rupture de pente n'est pas forcément un phénomène de santé.</b> La première chose à vérifier devant une évolution surprenante est la date du dernier changement de règle."});
+
+ L("n10").steps.push({type:"qcm",
+  q:"Vous cartographiez « les hospitalisations pour infarctus en Creuse ». Quelle géographie retenez-vous ?",
+  opts:[
+   {t:"Le département de l'établissement.",ok:false},
+   {t:"Le département de résidence du patient — sauf si la question porte sur l'offre de soins, auquel cas c'est celui de l'établissement.",ok:true},
+   {t:"Peu importe, l'écart est négligeable.",ok:false}
+  ],
+  why:"Deux questions différentes, deux géographies. Le département de l'<b>établissement</b> mesure l'activité hospitalière d'un territoire ; celui du <b>patient</b> mesure l'état de santé d'une population. Dans les départements à faible densité hospitalière, l'écart est massif : les patients se font opérer ailleurs. Une carte construite sur l'établissement y montrera un désert cardiologique là où il y a seulement un désert d'hôpitaux."});
+})();
+
+LEVELS.push({
+ id:"cab", n:"◆", import:true, scene:sceneCabinet, title:"Le Cabinet d'Analyse",
+ tbl:"Dossier importé de SiNDS City", mech:"Épreuves calculées",
+ pitch:"Importez un dossier exporté de SiNDS City : les épreuves ne sont plus écrites d'avance, elles sont calculées sur vos propres données.",
+ narr:"Une pièce sans fenêtre, trois classeurs, un terminal et une lampe. L'analyste ne lève pas les yeux. <em>« Les salles précédentes vous ont appris à lire. Ici on travaille sur pièces : apportez un dossier, je poserai mes questions dessus. »</em> Les épreuves de cette salle sont bâties à partir du parcours réel d'un habitant de votre ville.",
+ loot:[
+  {v:"Sortie de résultats",d:"Ce qui quitte un portail SNDS : des résultats agrégés, jamais les lignes individuelles.",p:"Un dossier exporté reste de la donnée de santé pseudonymisée. Pseudonymisé n'est pas anonyme."},
+  {v:"Données réelles contre données d'exemple",d:"Les mêmes pièges rejoués sur des données qu'on n'a pas choisies : c'est là qu'on sait si la leçon a pris.",p:"Un algorithme validé sur un jeu de test se casse sur la vraie base. Vérifier les effectifs à chaque étape du filtrage."},
+  {v:"Fusion d'intervalles",d:"Les épisodes d'hospitalisation se traitent comme des intervalles : trier, fusionner les recouvrements, mesurer l'union.",p:"Additionner des durées de séjour crée des journées qui n'existent pas, et le biais va toujours dans le même sens."},
+  {v:"Écart brut / filtré",d:"La différence entre la requête naïve et la requête filtrée, mesurée sur ses propres données.",p:"Un écart faible ne prouve rien : il dépend du champ, de l'année et de l'établissement. Il se recalcule à chaque extraction."},
+  {v:"Décès hors hôpital",d:"KI_CCI_R voit tous les décès ; SOR_MOD = 9 ne voit que ceux survenus pendant un séjour.",p:"Compter la mortalité dans le seul PMSI sous-estime, et pas au hasard : les morts à domicile sont systématiquement manquées."}
+ ],
+ steps:[]
+});
+
+/* ====================== TROPHÉES ====================== */
+const TRO=[
+ {id:"first",n:"PREMIÈRE PAGE",d:"Consigner sa première variable"},
+ {id:"twin",n:"LE JUMEAU",d:"Démasquer le rang gémellaire au Village des Origines"},
+ {id:"clean",n:"SANS FAUTE",d:"Terminer un niveau sans la moindre erreur"},
+ {id:"combo5",n:"SÉRIE DE CINQ",d:"Cinq bonnes réponses d'affilée"},
+ {id:"bsod",n:"PRODUIT CARTÉSIEN",d:"Provoquer un écran bleu — ça arrive à tout le monde"},
+ {id:"tough",n:"INTOUCHABLE",d:"Finir un niveau de combat sans perdre un seul point de vie"},
+ {id:"rgpd",n:"GARDIEN TERRASSÉ",d:"Vaincre le boss du RGPD"},
+ {id:"secret",n:"ARCHIVISTE",d:"Entrer dans le Monde des Ombres"},
+ {id:"pure",n:"INCORRUPTIBLE",d:"Terminer la campagne avec 100 de conformité"},
+ {id:"full",n:"GRIMOIRE COMPLET",d:"Consigner toutes les variables"},
+  {id:"over",n:"RÉINSÉREZ UNE PIÈCE",d:"Tomber au combat"},
+ {id:"pont",n:"LE PONT",d:"Analyser un dossier exporté de SiNDS City"}
+];
+const RANKS=[[0,"Stagiaire"],[8,"Chargé d'études"],[18,"Data-analyste"],[30,"Épidémiologiste"],[45,"Référent SNDS"],[60,"Gardien du Grimoire"]];
+function rank(n){let r=RANKS[0];RANKS.forEach(x=>{if(n>=x[0])r=x;});return r[1];}
+function trophy(id){
+  if(S.tro[id])return;S.tro[id]=1;save();sfx("trophy");
+  const t=TRO.find(x=>x.id===id);if(!t)return;
+  const d=el("div","toast",`<b>🏆 ${t.n}</b><span>${t.d}</span>`);
+  document.getElementById("toasts").appendChild(d);
+  setTimeout(()=>d.remove(),4600);
+}
+
+/* ====================== JUICE ====================== */
+function shake(n){const t=n||document.getElementById("view");if(!t)return;
+  t.classList.remove("shake");void t.offsetWidth;t.classList.add("shake");
+  setTimeout(()=>t.classList.remove("shake"),400);}
+function flash(c){const f=document.getElementById("flash");f.style.background=c;
+  f.classList.remove("on");void f.offsetWidth;f.classList.add("on");}
+function pop(txt,x,y,col){
+  const p=el("div","pop",txt);p.style.left=(x-30)+"px";p.style.top=y+"px";
+  if(col)p.style.color=col;
+  document.getElementById("pops").appendChild(p);setTimeout(()=>p.remove(),1200);
+}
+function popAt(node,txt,col){
+  if(!node)return;const r=node.getBoundingClientRect();
+  pop(txt,r.left+r.width/2,r.top+8,col);
+}
+function type(node,html){
+  if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){node.innerHTML=html;return;}
+  const tmp=document.createElement("div");tmp.innerHTML=html;
+  const full=html;let i=0;node.innerHTML="";
+  const tags=[];let out="";
+  const tick=()=>{
+    if(i>=full.length){node.innerHTML=full;return;}
+    let ch=full[i];
+    if(ch==="<"){const j=full.indexOf(">",i);out+=full.slice(i,j+1);i=j+1;}
+    else{out+=ch;i++;}
+    node.innerHTML=out;
+    setTimeout(tick,full[i-1]==="."||full[i-1]==="!"?26:9);
+  };
+  tick();
+}
+
+/* ====================== DONJON ====================== */
+const DW=560,DH=340,TS=20;
+const DUN={cv:null,ctx:null,raf:0,on:false,paused:false,x:DW/2,y:DH-58,ph:0,dir:1,
+           keys:{},ents:[],exit:null,lastW:0,hint:0};
+
+function dungeonHTML(){return `
+<div class="card dunwrap" id="dunwrap" style="padding:0;overflow:hidden">
+  <div class="dunview" id="dun-box">
+    <canvas id="dun" tabindex="0" aria-label="Salle du donjon : déplacez le Data-Aventurier vers une épreuve"></canvas>
+    <div class="hudtag" id="dun-tip" style="left:10px;top:10px">Déplacez-vous avec <b>ZQSD</b> ou les flèches</div>
+  </div>
+  <div class="dpad" id="dpad">
+    <button class="dk" data-k="ArrowUp" aria-label="Haut">▲</button>
+    <div class="dkrow">
+      <button class="dk" data-k="ArrowLeft" aria-label="Gauche">◀</button>
+      <button class="dk" data-k="ArrowDown" aria-label="Bas">▼</button>
+      <button class="dk" data-k="ArrowRight" aria-label="Droite">▶</button>
+    </div>
+    <div class="dlist" id="dlist"></div>
+  </div>
+</div>`;}
+
+function dunFit(force){
+  const box=document.getElementById("dun-box");if(!box)return;
+  let w=Math.max(280,Math.floor(box.clientWidth));
+  if(!force&&w===DUN.lastW)return;
+  DUN.lastW=w;
+  const h=Math.round(w*DH/DW), dpr=Math.min(2,window.devicePixelRatio||1);
+  DUN.cv.style.width=w+"px";DUN.cv.style.height=h+"px";
+  DUN.cv.width=Math.round(w*dpr);DUN.cv.height=Math.round(h*dpr);
+  DUN.ctx.setTransform(w/DW*dpr,0,0,w/DW*dpr,0,0);
+  DUN.ctx.imageSmoothingEnabled=false;
+}
+
+function dunLayout(L){
+  const n=L.steps.length, ents=[];
+  const y0=96, span=DW-200;
+  for(let i=0;i<n;i++){
+    const col=i%3, row=Math.floor(i/3);
+    const x=100+(n<=3?(i+0.5)*(span/n):(col+0.5)*(span/3));
+    ents.push({i,x,y:y0+row*96,cleared:false,spr:L.steps[i].sprite||defaultSpr(L.steps[i],i)});
+  }
+  DUN.ents=ents;
+  DUN.exit={x:DW-46,y:DH-96};
+}
+function defaultSpr(st,i){
+  if(st.type==="filtre")return "nul";
+  if(st.type==="paires")return "dbl";
+  if(st.type==="tri")return "money";
+  if(st.type==="periode")return "nul";
+  if(st.type==="ordre")return "rgpd";
+  return ["troll","dbl","nul","money"][i%4];
+}
+
+function dunDraw(){
+  const c=DUN.ctx,L=CUR.L;
+  // sol
+  for(let y=0;y<DH;y+=TS)for(let x=0;x<DW;x+=TS){
+    const n=((x*7+y*13)>>2)%5;
+    c.fillStyle=["#2b2f45","#262a3e","#30344c","#262a3e","#2b2f45"][n];
+    c.fillRect(x,y,TS,TS);
+    c.fillStyle="rgba(0,0,0,.22)";c.fillRect(x,y+TS-2,TS,2);c.fillRect(x+TS-2,y,2,TS);
+    if(n===2){c.fillStyle="rgba(80,140,80,.14)";c.fillRect(x+4,y+6,7,5);}
+  }
+  // murs
+  c.fillStyle="#171a2b";
+  c.fillRect(0,0,DW,26);c.fillRect(0,DH-16,DW,16);c.fillRect(0,0,16,DH);c.fillRect(DW-16,0,16,DH);
+  c.fillStyle="#0e1020";
+  for(let x=0;x<DW;x+=28){c.fillRect(x+2,2,24,10);c.fillRect(x+16,14,24,9);}
+  c.fillStyle="rgba(0,0,0,.45)";c.fillRect(0,26,DW,6);
+  // torches
+  [70,DW/2,DW-70].forEach((x,k)=>{
+    c.fillStyle="#4a3a24";c.fillRect(x-3,24,6,14);
+    const f=Math.sin(DUN.ph/7+k)*2;
+    c.fillStyle="rgba(247,183,51,.22)";c.beginPath();c.arc(x,30,34+f,0,6.3);c.fill();
+    c.fillStyle="#f7b733";c.beginPath();c.arc(x,24+f*.4,5,0,6.3);c.fill();
+    c.fillStyle="#ffe9a8";c.beginPath();c.arc(x,23+f*.4,2.4,0,6.3);c.fill();
+  });
+  // sortie
+  const ex=DUN.exit, all=DUN.ents.every(e=>e.cleared);
+  c.fillStyle=all?"#1d3a26":"#10121f";c.fillRect(ex.x-16,ex.y-44,34,62);
+  c.strokeStyle=all?"#55cf84":"#3a3f63";c.lineWidth=3;c.strokeRect(ex.x-16,ex.y-44,34,62);
+  if(all){c.fillStyle="rgba(85,207,132,"+(0.16+Math.sin(DUN.ph/9)*0.07)+")";
+    c.beginPath();c.arc(ex.x,ex.y-12,40,0,6.3);c.fill();
+    c.fillStyle="#55cf84";c.font='11px "VT323",monospace';c.textAlign="center";c.fillText("SORTIE",ex.x,ex.y+32);}
+  else{c.fillStyle="#3a3f63";for(let i=0;i<4;i++)c.fillRect(ex.x-14,ex.y-40+i*15,30,5);
+    c.fillStyle="#5d6490";c.font='11px "VT323",monospace';c.textAlign="center";c.fillText("VERROUILLÉE",ex.x,ex.y+32);}
+  // entités
+  const order=[...DUN.ents].sort((a,b)=>a.y-b.y);
+  order.forEach(e=>{
+    c.fillStyle="rgba(0,0,0,.34)";c.beginPath();c.ellipse(e.x,e.y+4,22,7,0,0,6.3);c.fill();
+    c.fillStyle=e.cleared?"#1d2440":"#2a2f4d";c.fillRect(e.x-21,e.y-5,42,10);
+    c.strokeStyle=e.cleared?"#55cf84":"#4a5182";c.lineWidth=2;c.strokeRect(e.x-21,e.y-5,42,10);
+    if(e.cleared){
+      c.fillStyle="#55cf84";c.font='15px "VT323",monospace';c.textAlign="center";c.fillText("✓",e.x,e.y-12);
+    }else{
+      const b=Math.sin(DUN.ph/10+e.i)*2;
+      drawSpr(c,e.spr,e.x,e.y-6+b,2.1);
+      const near=Math.hypot(DUN.x-e.x,DUN.y-e.y)<52;
+      c.fillStyle=near?"#f7b733":"#8f96c0";c.font='13px "VT323",monospace';c.textAlign="center";
+      c.fillText("ÉPREUVE "+(e.i+1),e.x,e.y+20);
+    }
+  });
+  // héros
+  drawSpr(c,"hero",DUN.x,DUN.y+6,2.2,DUN.dir<0);
+  c.fillStyle="rgba(0,0,0,.3)";c.beginPath();c.ellipse(DUN.x,DUN.y+7,13,4,0,0,6.3);c.fill();
+  drawSpr(c,"hero",DUN.x,DUN.y+6,2.2,DUN.dir<0);
+  // vignette
+  c.fillStyle="rgba(5,6,13,.34)";
+  c.fillRect(0,0,DW,34);c.fillRect(0,DH-30,DW,30);
+}
+
+function dunLoop(){
+  if(!DUN.on)return;
+  DUN.ph++;
+  if(!DUN.paused){
+    const k=DUN.keys;let dx=0,dy=0;
+    if(k.ArrowUp||k.z||k.w)dy=-2.3;if(k.ArrowDown||k.s)dy=2.3;
+    if(k.ArrowLeft||k.q||k.a)dx=-2.3;if(k.ArrowRight||k.d)dx=2.3;
+    if(dx)DUN.dir=dx>0?1:-1;
+    DUN.x=Math.max(30,Math.min(DW-30,DUN.x+dx));
+    DUN.y=Math.max(54,Math.min(DH-26,DUN.y+dy));
+    if(dx||dy){
+      for(const e of DUN.ents){
+        if(e.cleared)continue;
+        if(Math.hypot(DUN.x-e.x,DUN.y-e.y)<26){dunEnter(e);break;}
+      }
+      if(DUN.ents.every(e=>e.cleared)&&Math.hypot(DUN.x-DUN.exit.x,DUN.y-DUN.exit.y)<34)dunExit();
+    }
+  }
+  dunDraw();
+  DUN.raf=requestAnimationFrame(dunLoop);
+}
+function dunEnter(e){
+  DUN.paused=true;sfx("pick");
+  document.getElementById("dun-tip").innerHTML=`<b style="color:#f7b733">ÉPREUVE ${e.i+1}</b> — répondez ci-dessous`;
+  drawStep(e.i);
+  const s=document.getElementById("step");
+  if(s)s.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function dunExit(){
+  DUN.on=false;cancelAnimationFrame(DUN.raf);
+  const s=document.getElementById("step");s.innerHTML="";
+  finishLevel(s);s.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function dunClear(i){
+  const e=DUN.ents.find(x=>x.i===i);if(e)e.cleared=true;
+  DUN.paused=false;
+  document.getElementById("step").innerHTML="";
+  dunList();
+  const all=DUN.ents.every(x=>x.cleared);
+  document.getElementById("dun-tip").innerHTML=all
+    ? `<b style="color:#55cf84">La sortie s'est ouverte</b> — rejoignez-la`
+    : `Épreuve franchie. Il en reste <b>${DUN.ents.filter(x=>!x.cleared).length}</b>`;
+  if(all)sfx("level");
+  // repousser le héros hors de l'entité
+  if(e){const a=Math.atan2(DUN.y-e.y,DUN.x-e.x)||1.57;DUN.x+=Math.cos(a)*34;DUN.y+=Math.sin(a)*34;
+    DUN.x=Math.max(30,Math.min(DW-30,DUN.x));DUN.y=Math.max(54,Math.min(DH-26,DUN.y));}
+  document.getElementById("dunwrap").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function dunList(){
+  const w=document.getElementById("dlist");if(!w)return;
+  const all=DUN.ents.every(e=>e.cleared);
+  w.innerHTML=DUN.ents.map(e=>
+    `<button class="dli${e.cleared?" got":""}" data-i="${e.i}" ${e.cleared?"disabled":""}>
+      ${e.cleared?"✓":"▸"} Épreuve ${e.i+1}</button>`).join("")+
+    `<button class="dli exit" id="dexit" ${all?"":"disabled"}>${all?"⛩ SORTIR":"🔒 SORTIE"}</button>`;
+  w.querySelectorAll(".dli[data-i]").forEach(b=>b.onclick=()=>{
+    const e=DUN.ents.find(x=>x.i===+b.dataset.i);
+    if(e){DUN.x=e.x;DUN.y=e.y+30;dunEnter(e);}});
+  const x=document.getElementById("dexit");if(x&&all)x.onclick=dunExit;
+}
+function startDungeon(L){
+  DUN.cv=document.getElementById("dun");DUN.ctx=DUN.cv.getContext("2d");
+  DUN.x=DW/2;DUN.y=DH-58;DUN.ph=0;DUN.paused=false;DUN.on=true;DUN.lastW=0;DUN.keys={};
+  dunLayout(L);dunList();
+  const ro=window.ResizeObserver?new ResizeObserver(()=>dunFit(false)):null;
+  if(ro)ro.observe(document.getElementById("dun-box"));
+  DUN.ro=ro;
+  dunFit(true);
+  const kd=e=>{
+    if(!DUN.on)return;
+    if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)&&!DUN.paused)e.preventDefault();
+    DUN.keys[e.key]=true;};
+  const ku=e=>{DUN.keys[e.key]=false;};
+  window.addEventListener("keydown",kd);window.addEventListener("keyup",ku);
+  DUN.off=()=>{window.removeEventListener("keydown",kd);window.removeEventListener("keyup",ku);
+    if(ro)ro.disconnect();};
+  document.querySelectorAll("#dpad .dk").forEach(b=>{
+    const k=b.dataset.k;
+    const on=ev=>{ev.preventDefault();DUN.keys[k]=true;};
+    const off=ev=>{ev.preventDefault();DUN.keys[k]=false;};
+    b.addEventListener("pointerdown",on);b.addEventListener("pointerup",off);
+    b.addEventListener("pointerleave",off);b.addEventListener("pointercancel",off);
+  });
+  DUN.cv.addEventListener("click",()=>DUN.cv.focus());
+  dunLoop();
+}
+function dunStop(){
+  DUN.on=false;cancelAnimationFrame(DUN.raf);
+  if(DUN.off)DUN.off();
+}
+
+/* ====================== ÉTAT ====================== */
+const KEY="grimoire-snds-v1";
+const S={done:{},loot:[],lootKeys:{},rig:100,rgpd:100,tent:{},tro:{},combo:0,best:0};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({done:S.done,loot:S.loot,lootKeys:S.lootKeys,rig:S.rig,rgpd:S.rgpd,tent:S.tent,tro:S.tro,best:S.best}));}catch(e){}}
+function load(){try{const r=localStorage.getItem(KEY);if(!r)return;const o=JSON.parse(r);
+  if(o&&typeof o==="object"){Object.assign(S,{done:o.done||{},loot:o.loot||[],lootKeys:o.lootKeys||{},rig:typeof o.rig==="number"?o.rig:100,rgpd:typeof o.rgpd==="number"?o.rgpd:100,tent:o.tent||{},tro:o.tro||{},best:o.best||0,combo:0});}
+}catch(e){}}
+const TOTAL_LOOT=LEVELS.reduce((a,l)=>a+l.loot.length,0);
+const CAMPAIGN=LEVELS.filter(l=>!l.secret&&!l.import);
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+function say(t){$("#live").textContent=t;}
+function hud(){
+  $("#s-loot").textContent=S.loot.length+"/"+TOTAL_LOOT;
+  $("#s-rig").textContent=Math.max(0,Math.round(S.rig));
+  $("#s-rgpd").textContent=Math.max(0,Math.round(S.rgpd));
+  $("#s-rank").textContent=rank(S.loot.length);
+  $("#s-xp").style.width=Math.min(100,S.loot.length/TOTAL_LOOT*100)+"%";
+  const c=$("#s-combo");c.hidden=S.combo<2;c.textContent="SÉRIE ×"+S.combo;
+}
+function good(){S.combo++;if(S.combo>S.best)S.best=S.combo;if(S.combo>=5)trophy("combo5");hud();save();}
+function ding(n){S.rig=Math.max(0,S.rig-n);S.combo=0;shake();flash("#ef5f7b");sfx("ko");hud();save();}
+function unlocked(i){
+  const L=LEVELS[i];
+  if(L.import)return true;
+  if(L.secret)return CAMPAIGN.every(x=>S.done[x.id]);
+  return i===0||!!S.done[LEVELS[i-1].id];
+}
+
+/* ====================== BSOD ====================== */
+function bsod(msg,then){const b=$("#bsod");$("#bsod-msg").innerHTML=msg;b.hidden=false;
+  $("#bsod-ok").onclick=()=>{b.hidden=true;if(then)then();};$("#bsod-ok").focus();}
+$("#bsod-ok").addEventListener("click",()=>{$("#bsod").hidden=true;});
+
+/* ====================== CARTE ====================== */
+function renderMap(){
+  dunStop();
+  $("#b-map").hidden=true;
+  const v=$("#view");v.innerHTML="";
+  const intro=el("section","intro");
+  const allDone=CAMPAIGN.every(l=>S.done[l.id]);
+  intro.innerHTML=`<h1>Le Grimoire Tabulaire</h1>
+   <p>Vous êtes Data-Aventurier. Votre quête : reconstituer le parcours de soin du Patient Zéro à travers les tables du <b>Système national des données de santé</b>, et consigner dans le Grimoire chaque variable, sa signification et le piège qu'elle cache.</p>
+   <p style="color:var(--dim)">Onze salles à franchir, plus une archive cachée. Dans chaque salle, votre Data-Aventurier marche d'épreuve en épreuve ; la sortie ne s'ouvre qu'une fois toutes les épreuves franchies. Chaque bonne réponse remplit le Grimoire ; chaque erreur entame votre <span class="kbd">Rigueur</span> ; chaque tentation de ré-identification entame votre <span class="kbd">RGPD</span>.</p>
+   <div class="heroline">${px("hero",5).replace('class="spr"','class="spr idle"')}
+     <div class="bub">Blouse blanche, épée en clé USB. <b>ZQSD</b> ou les flèches pour marcher dans le donjon, les chiffres <b>1-9</b> pour répondre, <b>Entrée</b> pour valider.</div></div>`;
+  v.appendChild(intro);
+  const map=el("div","map");
+  LEVELS.forEach((L,i)=>{
+    const open=unlocked(i), done=!!S.done[L.id];
+    const b=el("button","node");
+    b.dataset.locked=open?"0":"1";
+    b.setAttribute("aria-label",(open?"":"Verrouillé — ")+"Niveau "+L.n+" : "+L.title);
+    const art=(done&&L.artAlt)?L.artAlt:L.art;
+    b.innerHTML=`<figure>${L.scene?L.scene():`<img src="${ART[art]||""}" alt="">`}
+        <span class="tag">${L.import?"PONT":(L.secret?"NIVEAU SECRET":"NIVEAU "+L.n)}</span>
+        ${done?'<span class="done">✓ FAIT</span>':""}</figure>
+      <div class="body"><h3>${open?L.title:"??? ???"}</h3>
+        <div class="tbl">${open?L.tbl:"— verrouillé —"}</div>
+        <p>${open?L.pitch:(L.secret?"Toutes les régions doivent être explorées avant que les archives ne s'ouvrent.":"Terminez le niveau précédent.")}</p>
+        <div class="mech">${open?L.mech:"🔒"}</div></div>`;
+    if(open)b.onclick=()=>{sfx("pick");renderLevel(i);}; else b.onclick=()=>{sfx("ko");say("Niveau verrouillé.");};
+    map.appendChild(b);
+  });
+  v.appendChild(map);
+  if(allDone)v.appendChild(endCard());
+  const promo=el("section","card");
+  promo.innerHTML=`<h3>🏙️ L'AUTRE MOITIÉ DU JEU</h3>
+    <p style="margin:0;font-size:13.5px;color:var(--dim)">Ce donjon vous apprend à <b>lire</b> les tables. <b>SiNDS City</b>, son pendant, vous les fait <b>produire</b> : on y construit un système de soins, on règle les politiques de santé, et on regarde ce que ça change dans les onze tables qu'il génère.</p>
+    <p style="margin:10px 0 0;font-size:13.5px;color:var(--dim)">Les deux se rejoignent dans <b>Le Cabinet d'Analyse</b>, la dernière case de la carte : exportez le dossier d'un habitant de votre ville, collez-le ici, et le donjon bâtira ses épreuves sur <b>vos</b> données plutôt que sur les siennes.</p>`;
+  v.appendChild(promo);
+  v.appendChild(footer());
+  window.scrollTo(0,0);
+}
+function footer(){
+  return el("div","foot",`Jeu pédagogique. Les variables, modalités et filtres sont repris de la <a href="https://documentation-snds.health-data-hub.fr/" target="_blank" rel="noopener">documentation collaborative du SNDS</a> (Health Data Hub / CNAM / DREES / ATIH, licence MPL-2.0). Les données affichées sont fictives : aucune donnée de santé réelle n'est utilisée. Les codes CIP sont inventés.`);
+}
+function endCard(){
+  if(S.rgpd>=100)trophy("pure");
+  const comp=Math.round(S.loot.length/TOTAL_LOOT*100);
+  const glob=Math.round((comp*0.5)+(Math.max(0,S.rig)*0.25)+(Math.max(0,S.rgpd)*0.25));
+  const verdict = S.rgpd<60 ? "Votre accès au portail a été suspendu. La ré-identification n'est pas une maladresse technique : c'est une faute."
+    : comp>=95&&S.rig>=85 ? "Documentaliste du SNDS. On vous appellera quand le prochain appel à projets sortira."
+    : comp>=70 ? "Vous savez lire une table et flairer un piège. Il reste des régions à fouiller."
+    : "Le parcours tient debout, mais le Grimoire a des trous.";
+  const c=el("section","card");
+  c.innerHTML=`<h3>🏁 FIN DE PARTIE</h3>
+   <div class="score" style="margin-bottom:12px">
+     <div class="sc"><span>Complétude</span><b>${comp}%</b><p>${S.loot.length} variables sur ${TOTAL_LOOT} consignées.</p></div>
+     <div class="sc"><span>Rigueur</span><b>${Math.max(0,Math.round(S.rig))}</b><p>Chaque réponse fausse coûte. Chaque jointure ratée coûte plus.</p></div>
+     <div class="sc"><span>Conformité</span><b>${Math.max(0,Math.round(S.rgpd))}</b><p>Toute tentative de ré-identification est décomptée.</p></div>
+     <div class="sc"><span>Score global</span><b>${glob}</b><p>${verdict}</p></div>
+   </div>
+   <div class="fb info"><b>ÉCRAN DE FIN</b>
+   <div>Félicitations. Vous avez reconstitué le parcours de soin du Patient Zéro. Malheureusement, entre-temps la nomenclature des actes a changé, le SSR s'appelle SMR, votre extraction a plus de deux ans et la version du SNDS a été mise à jour. <b>Veuillez réinsérer une pièce pour recommencer.</b></div></div>`;
+  const r=el("div",null);r.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
+  const b1=el("button","btn pri","📖 OUVRIR LE GRIMOIRE");b1.onclick=openSheet;
+  const b2=el("button","btn ghost","↻ NOUVELLE PARTIE");b2.onclick=()=>{
+    if(!confirmBox) return; };
+  b2.onclick=()=>{S.done={};S.loot=[];S.lootKeys={};S.rig=100;S.rgpd=100;S.tent={};save();hud();renderMap();};
+  r.append(b1,b2);c.appendChild(r);
+  return c;
+}
+let confirmBox=true;
+
+/* ====================== NIVEAU ====================== */
+let CUR=null;
+function renderLevel(i){
+  dunStop();
+  const L=LEVELS[i];CUR={L,i,step:0,hp:100,errs:0};
+  $("#b-map").hidden=false;
+  if(L.import){
+    if(!CAB.data){drawImport();return;}
+    L.steps=cabBuild(CAB.data);
+    if(!L.steps.length){drawImport("Ce dossier ne contient pas assez de lignes pour bâtir des épreuves. Relancez la ville, laissez le parcours s'étoffer, puis exportez à nouveau.");return;}
+  }
+  drawLevel();
+  window.scrollTo(0,0);
+}
+function drawLevel(){
+  const {L}=CUR;const v=$("#view");v.innerHTML="";
+  const s0=el("section","lvl");
+  const hero=el("div","hero");
+  hero.innerHTML=(L.scene?L.scene():`<img src="${ART[L.art]||""}" alt="Illustration : ${L.title}">`)+
+    `<div class="cap"><h2>${L.secret?"NIVEAU SECRET":"NIVEAU "+L.n} — ${L.title}</h2><span class="spacer"></span><span class="tbl">${L.tbl}</span></div>`;
+  s0.appendChild(hero);
+  const cols=el("div","cols");
+  const main=el("div",null);main.style.cssText="display:grid;gap:14px;min-width:0";
+  const side=el("div",null);side.style.cssText="display:grid;gap:14px;min-width:0";
+  const narr=el("div","card");
+  narr.innerHTML=`<h3>L'HISTOIRE</h3><div class="narr" id="narr"></div>`;
+  main.appendChild(narr);
+  const dun=el("div",null);dun.innerHTML=dungeonHTML();main.appendChild(dun);
+  const stepBox=el("div","card");stepBox.id="step";
+  stepBox.innerHTML=`<h3>LES ÉPREUVES</h3><p style="margin:0;font-size:13.5px;color:var(--dim)">Marchez jusqu'à une épreuve dans la salle ci-dessus, ou choisissez-la dans la liste à côté de la croix directionnelle.</p>`;
+  main.appendChild(stepBox);
+  if(L.import&&CAB.data){const dc=el("div","card");dc.id="dossier";main.appendChild(dc);cabDossier(dc);}
+  const prog=el("div","card");
+  prog.innerHTML=`<h3>PROGRESSION</h3>
+    <div class="rowlab"><span>Épreuves franchies</span><span id="prog-n">0 / ${L.steps.length}</span></div>
+    <div class="bar"><i id="prog-i" style="width:0%"></i></div>`;
+  if(L.combat||L.boss)prog.insertAdjacentHTML("beforeend",
+    `<div class="rowlab" style="margin-top:12px"><span>Points de vie</span><span id="hp-n">${CUR.hp}</span></div>
+     <div class="bar hp"><i id="hp-i" style="width:${CUR.hp}%"></i></div>`);
+  side.appendChild(prog);
+  if(L.tentation&&!S.tent[L.id]){
+    const t=el("div","card");
+    t.innerHTML=`<h3 style="color:var(--rose)">⚠ TENTATION</h3><p style="font-size:13px;color:var(--dim);margin:0 0 10px">Une voix vous souffle un raccourci.</p>`;
+    const b=el("button","btn sm",L.tentation.label);
+    b.onclick=()=>{
+      S.tent[L.id]=1;S.rgpd=Math.max(0,S.rgpd-L.tentation.cost);sfx("crash");shake();flash("#ef5f7b");hud();save();
+      t.innerHTML=`<h3 style="color:var(--rose)">⚠ TENTATION CÉDÉE</h3>
+        <div class="fb ko"><b>−${L.tentation.cost} CONFORMITÉ</b><div>${L.tentation.text}</div></div>`;};
+    t.appendChild(b);side.appendChild(t);
+  }
+  const lootBox=el("div","card");lootBox.id="lootbox";
+  lootBox.innerHTML=`<h3>🎒 BUTIN DU NIVEAU</h3><div class="loot" id="lootlist"><p style="font-size:12.5px;color:var(--dim);margin:0">Les variables se consignent à la sortie de la salle.</p></div>`;
+  side.appendChild(lootBox);
+  cols.append(main,side);s0.appendChild(cols);
+  v.appendChild(s0);v.appendChild(footer());
+  type(narr.querySelector("#narr"),L.narr);
+  startDungeon(L);
+}
+function progUpd(){
+  if(!DUN.ents.length)return;
+  const n=DUN.ents.filter(e=>e.cleared).length,t=DUN.ents.length;
+  const a=$("#prog-n"),b=$("#prog-i");
+  if(a)a.textContent=n+" / "+t;
+  if(b)b.style.width=(n/t*100)+"%";
+  const h=$("#hp-n"),hi=$("#hp-i");
+  if(h&&hi){h.textContent=CUR.hp;hi.style.width=CUR.hp+"%";}
+}
+function drawStep(i){
+  const {L}=CUR;const box=$("#step");box.innerHTML="";
+  CUR.step=i;
+  const st=L.steps[i];
+  box.appendChild(el("h3",null,"ÉPREUVE "+(i+1)+" / "+L.steps.length));
+  (ENG[st.type]||ENG.qcm)(box,st);
+}
+function nextBtn(box,label){
+  const r=el("div",null);r.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const b=el("button","btn go",label||"CONTINUER ▶");
+  b.dataset.primary="1";
+  b.onclick=()=>{sfx("click");dunClear(CUR.step);progUpd();};
+  r.appendChild(b);box.appendChild(r);b.focus();
+}
+function fb(box,kind,title,html){
+  const d=el("div","fb "+kind,`<b>${title}</b><div>${html}</div>`);
+  box.appendChild(d);return d;
+}
+function finishLevel(box){
+  const {L}=CUR;
+  const fresh=[];
+  sfx("level");flash("#55cf84");
+  if(CUR.errs===0)trophy("clean");
+  if((L.combat||L.boss)&&CUR.hp===100)trophy("tough");
+  if(L.id==="n11")trophy("rgpd");
+  if(L.import)trophy("pont");
+  if(L.secret)trophy("secret");
+  L.loot.forEach(it=>{const k=L.id+"|"+it.v;if(!S.lootKeys[k]){S.lootKeys[k]=1;S.loot.push({src:L.tbl,v:it.v,d:it.d,p:it.p||""});fresh.push(it);}});
+  S.done[L.id]=1;hud();save();
+  box.innerHTML=`<h3>✦ NIVEAU TERMINÉ</h3>
+    <div class="fb ok"><b>GRIMOIRE MIS À JOUR</b><div>${L.loot.length} entrées consignées. Erreurs commises sur ce niveau : <b>${CUR.errs}</b>.</div></div>`;
+  if(S.loot.length>=TOTAL_LOOT)trophy("full");
+  if(S.loot.length)trophy("first");
+  const list=$("#lootlist");list.innerHTML="";
+  L.loot.forEach((it,k)=>{
+    setTimeout(()=>{sfx("coin");popAt(list.children[k],"+1 VARIABLE");},220*k);
+    const d=el("div","loot-it"+(fresh.includes(it)?" new":""));
+    d.innerHTML=`<span class="v">${it.v}</span><span class="d">${it.d}</span>${it.p?`<span class="p">${it.p}</span>`:""}`;
+    list.appendChild(d);
+  });
+  const r=el("div",null);r.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const idx=LEVELS.indexOf(L);
+  let nx=-1;for(let k=idx+1;k<LEVELS.length;k++){if(unlocked(k)&&!S.done[LEVELS[k].id]&&!LEVELS[k].import){nx=k;break;}}
+  if(nx>=0){const nb=el("button","btn pri","NIVEAU SUIVANT ▶");nb.dataset.primary="1";
+    nb.onclick=()=>{sfx("pick");renderLevel(nx);};r.appendChild(nb);}
+  const mb=el("button","btn","↩ CARTE DU MONDE");mb.onclick=renderMap;r.appendChild(mb);
+  const gb=el("button","btn ghost","📖 GRIMOIRE");gb.onclick=openSheet;r.appendChild(gb);
+  box.appendChild(r);
+  say("Niveau terminé.");
+}
+
+/* ====================== MOTEURS ====================== */
+const ENG={};
+
+/* --- QCM (simple ou multiple) --- */
+ENG.qcm=function(box,st){
+  if(st.sprite||st.ennemi){
+    const eb=el("div","enemybar");
+    if(st.sprite)eb.innerHTML=px(st.sprite,st.boss?4:3).replace('class="spr"','class="spr idle"');
+    if(st.ennemi)eb.insertAdjacentHTML("beforeend",`<span class="nm ${st.boss?"boss":(st.ghost?"ghost":"")}">${st.ennemi}</span>`);
+    box.appendChild(eb);if(st.boss)sfx("boss");
+  }
+  box.appendChild(el("div","q",st.q));
+  const sel=new Set();
+  const opts=el("div","opts");
+  st.opts.forEach((o,k)=>{
+    const b=el("button","opt",`<span class="mark">${st.multi?"☐":String.fromCharCode(65+k)}</span><span>${o.t}</span>`);
+    b.onclick=()=>{
+      sfx("click");
+      if(st.multi){
+        if(sel.has(k)){sel.delete(k);b.querySelector(".mark").textContent="☐";b.style.borderColor="";}
+        else{sel.add(k);b.querySelector(".mark").textContent="☑";b.style.borderColor="var(--cyan)";}
+      }else{answer(k);}
+    };
+    opts.appendChild(b);
+  });
+  box.appendChild(opts);
+  if(st.multi){
+    const r=el("div",null);r.style.marginTop="10px";
+    const v=el("button","btn pri","VALIDER");v.dataset.primary="1";
+    v.onclick=()=>{
+      const good=st.opts.map((o,k)=>o.ok?k:-1).filter(k=>k>=0);
+      const okAll=good.length===sel.size&&good.every(k=>sel.has(k));
+      [...opts.children].forEach((c,k)=>{c.disabled=true;c.dataset.s=st.opts[k].ok?"ok":(sel.has(k)?"ko":"");});
+      if(!okAll){CUR.errs++;ding(5);fb(box,"ko","PRESQUE","Les bonnes réponses sont surlignées en vert.");}
+      else{good();sfx("ok");flash("#55cf84");fb(box,"ok","CORRECT","");}
+      fb(box,"info","POURQUOI",st.why);
+      v.remove();nextBtn(box);
+    };
+    r.appendChild(v);box.appendChild(r);
+  }
+  function answer(k){
+    const o=st.opts[k];
+    [...opts.children].forEach((c,j)=>{c.disabled=true;c.dataset.s=st.opts[j].ok?"ok":(j===k?"ko":"");});
+    if(!o.ok){
+      CUR.errs++;
+      if(o.crash){ding(10);trophy("bsod");sfx("crash");
+        bsod(`<div><b>ERREUR FATALE 0x5A7</b></div><div style="margin-top:12px">${o.crash}</div><div style="margin-top:12px;opacity:.8">Le portail SNDS a interrompu votre session.</div>`);}
+      else{ding(5);if(CUR.L.combat||CUR.L.boss){CUR.hp=Math.max(0,CUR.hp-25);progUpd();}}
+      fb(box,"ko","RATÉ",o.bad||"Ce n'est pas la bonne lecture.");
+      if((CUR.L.combat||CUR.L.boss)&&CUR.hp<=0){gameOver(box);return;}
+    }else{good();sfx("ok");flash("#55cf84");fb(box,"ok","TOUCHÉ","");}
+    fb(box,"info","POURQUOI",st.why);
+    nextBtn(box);
+  }
+};
+
+/* --- FILTRE : table + chips SQL --- */
+ENG.filtre=function(box,st){
+  box.appendChild(el("div","q",st.brief));
+  const on=new Set();
+  let revealed=false, solved=false, tries=0;
+
+  const clueBox=el("div","clues");box.appendChild(clueBox);
+  box.appendChild(el("h4",null,"FILTRES DISPONIBLES"));
+  const chips=el("div","chips");
+  const cb={};
+  st.filters.forEach(f=>{
+    const c=el("button","chip",f.sql);c.setAttribute("aria-pressed","false");
+    c.onclick=()=>{if(solved)return;sfx("click");
+      on.has(f.id)?on.delete(f.id):on.add(f.id);
+      c.setAttribute("aria-pressed",on.has(f.id)?"true":"false");redraw();};
+    cb[f.id]=c;chips.appendChild(c);
+  });
+  box.appendChild(chips);
+
+  const sqlb=el("pre","sql");sqlb.style.marginTop="10px";box.appendChild(sqlb);
+  const cnt=el("div","rowlab");cnt.style.marginTop="10px";box.appendChild(cnt);
+  const wrap=el("div","tscroll");const tb=el("table","data");wrap.appendChild(tb);box.appendChild(wrap);
+  const note=el("div",null);note.style.marginTop="10px";box.appendChild(note);
+
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const vb=el("button","btn pri","VALIDER LA SÉLECTION");vb.dataset.primary="1";
+  const rb=el("button","btn ghost sm","↺ TOUT EFFACER");
+  rb.onclick=()=>{if(solved)return;on.clear();Object.values(cb).forEach(c=>c.setAttribute("aria-pressed","false"));sfx("click");redraw();};
+  row.append(vb,rb);box.appendChild(row);
+
+  function remaining(){
+    const act=st.filters.filter(f=>on.has(f.id));
+    return st.rows.filter(r=>act.every(f=>String(r[f.k])===String(f.v)));
+  }
+  function clues(){
+    const list=(st.clues||[]).filter(c=>!c.hidden||revealed);
+    clueBox.innerHTML=`<h4 style="margin-top:0">CE QUE DIT LA BIBLIOTHÉCAIRE</h4>`+
+      list.map(c=>{const ok=on.has(c.f);
+        return `<div class="clue${ok?" ok":""}"><span>${ok?"☑":"☐"}</span><span>${c.t}</span>
+          <code>${(st.filters.find(f=>f.id===c.f)||{}).sql||""}</code></div>`;}).join("")+
+      ((st.clues||[]).some(c=>c.hidden&&!revealed)?`<div class="clue pend"><span>?</span><span>Un dernier détail lui échappe encore…</span><code></code></div>`:"");
+  }
+  function redraw(){
+    const act=st.filters.filter(f=>on.has(f.id));
+    sqlb.innerHTML=`<span class="kw">SELECT</span> * <span class="kw">FROM</span> IR_BEN_R\n`+
+      (act.length?`<span class="kw">WHERE</span> `+act.map(f=>f.sql.replace(/'([^']*)'/g,"<span class='st'>'$1'</span>")).join(`\n  <span class="kw">AND</span> `)
+                 :`<span class="cm">-- aucun filtre : toute la base</span>`)+` ;`;
+    const rem=remaining(),ids=new Set(rem.map(r=>r.id));
+    cnt.innerHTML=`<span>Lignes restantes</span><span style="color:${rem.length===1?"var(--green)":(rem.length===0?"var(--rose)":"var(--amber)")}">${rem.length}</span>`;
+    tb.innerHTML=`<thead><tr>${st.cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>`+
+      st.rows.map(r=>`<tr data-out="${ids.has(r.id)?0:1}" data-hit="${ids.has(r.id)&&rem.length===1?1:0}">`+
+        st.cols.map(c=>`<td>${r[c]}</td>`).join("")+`</tr>`).join("")+`</tbody>`;
+    note.innerHTML="";
+    if(rem.length===0&&act.length)
+      fb(note,"ko","AUCUNE LIGNE","Vos filtres s'excluent mutuellement — par exemple deux valeurs différentes pour la même colonne. Retirez-en un. Aucune pénalité : dans la vraie vie aussi, une requête qui renvoie zéro ligne est une information.");
+    if(st.near&&rem.length===st.near.ids.length&&st.near.ids.every(id=>ids.has(id))&&rem.length>1){
+      if(!revealed){revealed=true;trophy("twin");sfx("ok");clues();}
+      fb(note,"info","DEUX LIGNES, UN SEUL IDENTIFIANT",st.near.msg);
+    }
+    clues();
+  }
+  vb.onclick=()=>{
+    if(solved)return;
+    const rem=remaining(),act=st.filters.filter(f=>on.has(f.id));
+    if(!act.length){sfx("ko");note.innerHTML="";
+      fb(note,"ko","AUCUN FILTRE","Cochez d'abord les filtres qui correspondent aux indices, à gauche.");return;}
+    if(rem.length===0){sfx("ko");redraw();return;}
+    if(rem.length>1){
+      tries++;sfx("ko");redraw();
+      const extra=(st.need||[]).filter(f=>!on.has(f));
+      fb(note,"ko",rem.length+" LIGNES RESTANTES",
+        "Il faut arriver à <b>une seule</b> ligne avant de valider. "+
+        (tries>=2&&extra.length?`Indice : il vous manque <code>${(st.filters.find(f=>f.id===extra[0])||{}).sql}</code>.`
+         :"Comparez les lignes restantes : sur quelle colonne diffèrent-elles ?"));
+      if(tries>1){CUR.errs++;ding(3);}
+      return;
+    }
+    const ok=st.target.every(t=>rem.some(r=>r.id===t));
+    if(!ok){tries++;CUR.errs++;ding(4);sfx("ko");redraw();
+      fb(note,"ko","UNE LIGNE, MAIS PAS LA BONNE","Un de vos filtres contredit les indices. Décochez-le et reprenez.");return;}
+    solved=true;good();sfx("ok");flash("#55cf84");
+    chips.querySelectorAll(".chip").forEach(c=>c.disabled=true);
+    rb.remove();note.innerHTML="";
+    fb(box,"ok","LIGNE UNIQUE",st.win);
+    vb.remove();nextBtn(box);
+  };
+  redraw();
+};
+
+/* --- PAIRES --- */
+ENG.paires=function(box,st){
+  box.appendChild(el("div","q",st.brief));
+  const links={};let pick=null;
+  const g=el("div",null);g.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0";
+  const cl=el("div",null),cr=el("div",null);
+  cl.style.cssText=cr.style.cssText="display:grid;gap:8px;min-width:0;align-content:start";
+  cl.appendChild(el("h4",null,"À RELIER"));cr.appendChild(el("h4",null,"CLÉS DISPONIBLES"));
+  const lb={},rb={};
+  st.left.forEach(L=>{const b=el("button","opt",`<span class="mark">—</span><span>${L.t}</span>`);
+    b.onclick=()=>{sfx("click");pick=L.id;refresh();};lb[L.id]=b;cl.appendChild(b);});
+  st.right.forEach((R,k)=>{const b=el("button","opt",`<span class="mark">${k+1}</span><span>${R.t}</span>`);
+    b.dataset.k=k;
+    b.onclick=()=>{if(pick==null)return;sfx("pick");Object.keys(links).forEach(x=>{if(links[x]===k)delete links[x];});links[pick]=k;pick=null;refresh();};
+    rb[k]=b;cr.appendChild(b);});
+  g.append(cl,cr);box.appendChild(g);
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const vb=el("button","btn pri","VALIDER LES LIAISONS");row.appendChild(vb);vb.dataset.primary="1";box.appendChild(row);
+  function refresh(){
+    st.left.forEach(L=>{
+      const b=lb[L.id];const k=links[L.id];
+      b.querySelector(".mark").textContent=k==null?"—":String(k+1);
+      b.style.borderColor=pick===L.id?"var(--amber)":(k!=null?"var(--cyan)":"");
+    });
+    Object.values(rb).forEach(b=>b.style.borderColor="");
+    Object.values(links).forEach(k=>{if(rb[k])rb[k].style.borderColor="var(--cyan)";});
+    vb.disabled=Object.keys(links).length!==st.left.length;
+  }
+  vb.onclick=()=>{
+    let bad=0;
+    st.left.forEach(L=>{
+      const k=links[L.id];const good=st.right[k]&&st.right[k].id===L.id;
+      if(!good)bad++;
+      lb[L.id].dataset.s=good?"ok":"ko";lb[L.id].disabled=true;
+    });
+    Object.values(rb).forEach(b=>b.disabled=true);
+    st.right.forEach((R,k)=>{rb[k].querySelector(".mark").textContent="→ "+(st.left.findIndex(L=>L.id===R.id)+1);});
+    if(bad){CUR.errs++;ding(5);fb(box,"ko",bad+" LIAISON"+(bad>1?"S":"")+" FAUSSE"+(bad>1?"S":""),"La colonne de droite indique maintenant la bonne correspondance.");}
+    else{good();sfx("ok");flash("#55cf84");fb(box,"ok","TOUTES LES LIAISONS SONT BONNES","");}
+    fb(box,"info","POURQUOI",st.why);
+    vb.remove();nextBtn(box);
+  };
+  refresh();
+};
+
+/* --- TRI dans des bacs --- */
+ENG.tri=function(box,st){
+  if(st.sprite){const eb=el("div","enemybar");eb.innerHTML=px(st.sprite,4).replace('class="spr"','class="spr idle"');box.appendChild(eb);}
+  box.appendChild(el("div","q",st.brief));
+  const asg={};let pick=null;
+  const items=el("div","opts");
+  const ib={};
+  st.items.forEach((it,k)=>{
+    const b=el("button","opt",`<span class="mark">·</span><span>${it.t}</span>`);
+    b.onclick=()=>{sfx("click");pick=(pick===k?null:k);refresh();};
+    ib[k]=b;items.appendChild(b);
+  });
+  box.appendChild(items);
+  box.appendChild(el("h4",null,"BACS"));
+  const bins=el("div",null);
+  bins.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px";
+  st.bins.forEach(bn=>{
+    const b=el("button","opt",`<span style="display:grid;gap:2px"><b style="font-family:var(--term);font-size:19px;color:var(--amber)">${bn.t}</b><span style="font-size:11.5px;color:var(--dim)">${bn.d||""}</span></span>`);
+    b.onclick=()=>{if(pick==null)return;sfx("pick");asg[pick]=bn.id;pick=null;refresh();};
+    bins.appendChild(b);
+  });
+  box.appendChild(bins);
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const vb=el("button","btn pri","VALIDER LE RANGEMENT");row.appendChild(vb);vb.dataset.primary="1";box.appendChild(row);
+  function lab(id){const b=st.bins.find(x=>x.id===id);return b?b.t:"·";}
+  function refresh(){
+    st.items.forEach((it,k)=>{
+      const b=ib[k];b.querySelector(".mark").textContent=asg[k]?"✓":"·";
+      b.style.borderColor=pick===k?"var(--amber)":(asg[k]?"var(--cyan)":"");
+      let tagn=b.querySelector(".bintag");
+      if(!tagn){tagn=el("span","bintag");tagn.style.cssText="margin-left:auto;font-family:var(--term);font-size:17px;color:var(--cyan);white-space:nowrap";b.appendChild(tagn);}
+      tagn.textContent=asg[k]?lab(asg[k]):"";
+    });
+    vb.disabled=Object.keys(asg).length!==st.items.length;
+  }
+  vb.onclick=()=>{
+    let bad=0;
+    st.items.forEach((it,k)=>{
+      const good=asg[k]===it.bin;if(!good)bad++;
+      ib[k].dataset.s=good?"ok":"ko";ib[k].disabled=true;
+      ib[k].querySelector(".bintag").textContent=good?lab(it.bin):lab(asg[k])+" → "+lab(it.bin);
+    });
+    [...bins.children].forEach(b=>b.disabled=true);
+    if(bad){CUR.errs++;ding(5);fb(box,"ko",bad+" ERREUR"+(bad>1?"S":"")+" DE RANGEMENT","Le bon bac est indiqué après la flèche.");}
+    else{good();sfx("ok");flash("#55cf84");fb(box,"ok","RANGEMENT PARFAIT","");}
+    fb(box,"info","POURQUOI",st.why);
+    vb.remove();nextBtn(box);
+  };
+  refresh();
+};
+
+/* --- ORDRE --- */
+ENG.ordre=function(box,st){
+  box.appendChild(el("div","q",st.brief));
+  const ord=[];
+  const list=el("div","opts");const ib={};
+  st.items.forEach(it=>{
+    const b=el("button","opt",`<span class="mark">—</span><span>${it.t}</span>`);
+    b.onclick=()=>{const i=ord.indexOf(it.id);if(i>=0)ord.splice(i,1);else ord.push(it.id);refresh();};
+    ib[it.id]=b;list.appendChild(b);
+  });
+  box.appendChild(list);
+  box.appendChild(el("div","hint","Cliquez dans l'ordre du certificat : ligne a) en premier, cause initiale en dernier. Recliquez pour retirer."));
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const vb=el("button","btn pri","VALIDER L'ORDRE");row.appendChild(vb);vb.dataset.primary="1";box.appendChild(row);
+  function refresh(){
+    st.items.forEach(it=>{const i=ord.indexOf(it.id);
+      ib[it.id].querySelector(".mark").textContent=i<0?"—":String(i+1);
+      ib[it.id].style.borderColor=i<0?"":"var(--cyan)";});
+    vb.disabled=ord.length!==st.items.length;
+  }
+  vb.onclick=()=>{
+    let bad=0;
+    st.items.forEach(it=>{const got=ord.indexOf(it.id)+1;const good=got===it.pos;if(!good)bad++;
+      ib[it.id].dataset.s=good?"ok":"ko";ib[it.id].disabled=true;
+      ib[it.id].querySelector(".mark").textContent=good?String(it.pos):got+"→"+it.pos;});
+    if(bad){CUR.errs++;ding(5);fb(box,"ko","ORDRE INCORRECT","La position attendue suit la flèche.");}
+    else{good();sfx("ok");flash("#55cf84");fb(box,"ok","SÉQUENCE RECONSTITUÉE","");}
+    fb(box,"info","POURQUOI",st.why);
+    vb.remove();nextBtn(box);
+  };
+  refresh();
+};
+
+/* --- PERIODE : frises --- */
+ENG.periode=function(box,st){
+  box.appendChild(el("div","q",st.brief));
+  const A=st.axis, span=A.to-A.from;
+  const sel=new Set();
+  const list=el("div",null);list.style.cssText="display:grid;gap:9px";
+  const rb={};
+  st.rows.forEach(r=>{
+    let a,b;
+    if(typeof r.a==="number"){a=r.a;b=r.b;}
+    else{a=+String(r.dtd).slice(0,4);b=String(r.dtf).startsWith("1600")?A.to:+String(r.dtf).slice(0,4);}
+    const L=Math.max(0,(a-A.from)/span*100), W=Math.max(2,Math.min(100-L,(b-a)/span*100));
+    const open=String(r.dtf).startsWith("1600");
+    const btn=el("button","opt");
+    btn.style.flexDirection="column";btn.style.alignItems="stretch";btn.style.gap="7px";
+    btn.innerHTML=`<span style="display:flex;gap:9px;align-items:baseline;flex-wrap:wrap">
+        <span class="mark">☐</span>
+        <b style="font-size:13.5px">${r.lbl}</b>
+        <span style="font-family:var(--term);font-size:17px;color:var(--cyan);margin-left:auto;white-space:nowrap">${r.cod?r.cod+" · ":""}${r.nat!==""&&r.nat!=null?"ETM "+r.nat+" · ":""}${r.dtd} → ${open?"1600-01-01":r.dtf}</span></span>
+      <span style="display:block;position:relative;height:16px;background:#05070f;border:1px solid var(--line)">
+        <i style="position:absolute;left:${L}%;width:${W}%;top:2px;bottom:2px;background:${open?"linear-gradient(90deg,var(--violet),transparent)":"var(--violet)"};display:block"></i>
+        ${A.mark!=null?`<i style="position:absolute;left:${(A.mark-A.from)/span*100}%;width:${1/span*100}%;top:0;bottom:0;background:var(--amber);display:block"></i>`:""}
+      </span>`;
+    btn.onclick=()=>{sel.has(r.id)?sel.delete(r.id):sel.add(r.id);
+      btn.querySelector(".mark").textContent=sel.has(r.id)?"☑":"☐";
+      btn.style.borderColor=sel.has(r.id)?"var(--cyan)":"";};
+    rb[r.id]=btn;list.appendChild(btn);
+  });
+  box.appendChild(list);
+  const sc=el("div","rowlab");sc.style.marginTop="8px";
+  sc.innerHTML=`<span>${A.from}${A.unit?" ("+A.unit+" 0)":""}</span>${A.mark!=null?`<span style="color:var(--amber)">▲ ${A.mark}</span>`:"<span></span>"}<span>${A.to}</span>`;
+  box.appendChild(sc);
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const vb=el("button","btn pri","VALIDER LA SÉLECTION");row.appendChild(vb);vb.dataset.primary="1";box.appendChild(row);
+  vb.onclick=()=>{
+    let bad=0;
+    st.rows.forEach(r=>{const got=sel.has(r.id);if(got!==r.ok)bad++;
+      rb[r.id].dataset.s=r.ok?"ok":(got?"ko":"");rb[r.id].disabled=true;
+      rb[r.id].querySelector(".mark").textContent=r.ok?"☑":"☐";});
+    if(bad){CUR.errs++;ding(5);fb(box,"ko",bad+" LIGNE"+(bad>1?"S":"")+" MAL JUGÉE"+(bad>1?"S":""),"Les lignes attendues sont surlignées en vert.");}
+    else{good();sfx("ok");flash("#55cf84");fb(box,"ok","LECTURE EXACTE","");}
+    fb(box,"info","POURQUOI",st.why);
+    vb.remove();nextBtn(box);
+  };
+};
+
+function gameOver(box){
+  sfx("over");shake();
+  const L=CUR.L,idx=LEVELS.indexOf(L);
+  trophy("over");
+  box.innerHTML=`<div class="over">${px("hero",5)}
+    <h3>GAME OVER</h3>
+    <div style="max-width:46ch;color:var(--dim);font-size:13.5px">Vos points de vie sont tombés à zéro. Le Troll vous raccompagne à l'entrée de la grotte, sans méchanceté — il a vu passer beaucoup de monde.</div>
+    <div class="coin">★ INSÉREZ UNE PIÈCE ★</div></div>`;
+  const r=el("div",null);r.style.cssText="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center";
+  const a=el("button","btn pri","↻ REPRENDRE LE NIVEAU");a.dataset.primary="1";a.onclick=()=>{sfx("pick");renderLevel(idx);};
+  const b=el("button","btn","↩ CARTE DU MONDE");b.onclick=renderMap;
+  r.append(a,b);box.appendChild(r);
+}
+
+/* ====================== CABINET D'ANALYSE — pont avec SiNDS City ====================== */
+const CAB={data:null,tab:"ER_PRS_F"};
+const CCOLS=["BEN_NIR_PSA","BEN_RNG_GEM","BEN_NAI_ANN","BEN_SEX_COD","BEN_CMU_TOP","BEN_RES_DPT","BEN_CDI_NIR","BEN_DCD_AME"];
+function cabDecode(s){
+  s=String(s||"").trim();
+  if(s.slice(0,6)==="SNDS1:")s=s.slice(6);
+  s=s.replace(/\s+/g,"");
+  if(!s)return null;
+  try{
+    const P=JSON.parse(decodeURIComponent(escape(atob(s))));
+    if(!P||P.v!==1||!P.pz||!P.pz.ben||!P.agg)return null;
+    ["prs","pha","bio","cam","mco","mcod","ssr","had","imb","dcd"].forEach(k=>{if(!Array.isArray(P.pz[k]))P.pz[k]=[];});
+    if(!Array.isArray(P.pool))P.pool=[];
+    return P;
+  }catch(e){return null;}
+}
+function cabStore(s){try{localStorage.setItem("grimoire-dossier",s);}catch(e){}}
+function cabShuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function cabDay(s){const d=new Date(String(s)+"T00:00:00Z");return isNaN(d.getTime())?null:Math.round(d.getTime()/864e5);}
+function cabUnion(iv){
+  iv=iv.filter(x=>x[0]!=null&&x[1]!=null&&x[1]>=x[0]).sort((a,b)=>a[0]-b[0]);
+  if(!iv.length)return 0;
+  let tot=0,s=iv[0][0],e=iv[0][1];
+  for(let i=1;i<iv.length;i++){if(iv[i][0]<=e)e=Math.max(e,iv[i][1]);else{tot+=e-s;s=iv[i][0];e=iv[i][1];}}
+  return tot+e-s;
+}
+function cabLabel(k,v){
+  if(k==="BEN_SEX_COD")return v===1?"C'est un homme":(v===2?"C'est une femme":"Son sexe n'est pas renseigné");
+  if(k==="BEN_NAI_ANN")return v===1600?"Son année de naissance est manquante (1600)":"Il est né en "+v;
+  if(k==="BEN_RES_DPT")return "Il réside dans le département "+v;
+  if(k==="BEN_CDI_NIR")return v==="00"?"Son identifiant est certifié par l'INSEE":"Son identifiant est provisoire ("+v+")";
+  if(k==="BEN_CMU_TOP")return v===1?"Il bénéficie de la C2S":"Il n'a pas la C2S";
+  if(k==="BEN_RNG_GEM")return v===1?"Ce n'est pas son jumeau : rang gémellaire 1":"C'est le rang gémellaire "+v;
+  if(k==="BEN_DCD_AME")return v==="160001"?"Aucun décès connu à la date de l'extraction":"Il est décédé ("+v+")";
+  return k+" = "+v;
+}
+function cabSql(k,v){return k+(typeof v==="number"?" = "+v:" = '"+v+"'");}
+function sceneCabinet(){
+  let o='<svg viewBox="0 0 564 308" width="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;background:#0b0d1a">';
+  o+='<rect width="564" height="308" fill="#12152a"/><rect y="200" width="564" height="108" fill="#1b1f38"/>';
+  for(let i=0;i<24;i++)o+='<rect x="'+(i*24)+'" y="200" width="22" height="4" fill="#232845"/>';
+  for(let i=0;i<3;i++){const x=20+i*58;
+    o+='<rect x="'+x+'" y="96" width="48" height="104" fill="#2a2f4d" stroke="#3a4170" stroke-width="2"/>';
+    for(let j=0;j<4;j++)o+='<rect x="'+(x+6)+'" y="'+(104+j*24)+'" width="36" height="18" fill="#1b2038" stroke="#3a4170" stroke-width="1.5"/><rect x="'+(x+18)+'" y="'+(111+j*24)+'" width="12" height="3" fill="#8f96c0"/>';}
+  o+='<rect x="206" y="196" width="300" height="12" fill="#5a3c22"/><rect x="216" y="208" width="14" height="76" fill="#432c19"/><rect x="482" y="208" width="14" height="76" fill="#432c19"/>';
+  o+='<rect x="286" y="104" width="140" height="96" fill="#2a2f4d" stroke="#3a4170" stroke-width="3"/><rect x="296" y="112" width="120" height="76" fill="#05070f"/>';
+  for(let j=0;j<7;j++)o+='<rect x="302" y="'+(118+j*10)+'" width="'+(28+((j*37)%80))+'" height="4" fill="'+(j%3?"#3ad8d2":"#f7b733")+'" opacity="'+(j%2?.55:.9)+'"/>';
+  o+='<rect x="300" y="200" width="112" height="10" fill="#1b2038" stroke="#3a4170" stroke-width="2"/>';
+  o+='<g transform="rotate(-6 452 192)"><rect x="430" y="176" width="54" height="22" fill="#e9ecf8"/><rect x="434" y="181" width="42" height="2.5" fill="#8f96c0"/><rect x="434" y="186" width="34" height="2.5" fill="#8f96c0"/><rect x="434" y="191" width="38" height="2.5" fill="#ef5f7b"/></g>';
+  o+='<rect x="236" y="150" width="6" height="46" fill="#3a4170"/><path d="M222 150 L256 150 L248 134 L230 134 Z" fill="#f7b733"/>';
+  o+='<ellipse cx="239" cy="196" rx="54" ry="16" fill="#f7b733" opacity=".12"/>';
+  o+='<text x="282" y="296" font-family="monospace" font-size="19" fill="#3ad8d2" text-anchor="middle">LE CABINET D ANALYSE</text>';
+  return o+"</svg>";
+}
+
+/* ---- construction des épreuves à partir du dossier ---- */
+function cabFiltre(P){
+  const b=P.pz.ben;
+  const keep=P.pool.filter(r=>r.BEN_NIR_PSA===b.BEN_NIR_PSA||
+    CCOLS.some(k=>k!=="BEN_NIR_PSA"&&k!=="BEN_RNG_GEM"&&String(r[k])!==String(b[k])));
+  if(!keep.length)return null;
+  const rows=[Object.assign({id:1},b)].concat(keep.map((r,i)=>Object.assign({id:i+2},r)));
+  let live=rows.slice();
+  const avail=CCOLS.filter(k=>k!=="BEN_NIR_PSA"&&k!=="BEN_RNG_GEM").map(k=>({k,v:b[k]}));
+  const need=[];
+  while(live.length>1&&avail.length){
+    let best=0,bi=-1;
+    avail.forEach((c,i)=>{const cut=live.length-live.filter(r=>String(r[c.k])===String(c.v)).length;
+      if(cut>best){best=cut;bi=i;}});
+    if(bi<0)break;
+    const c=avail.splice(bi,1)[0];need.push(c);
+    live=live.filter(r=>String(r[c.k])===String(c.v));
+  }
+  let near=null;
+  if(live.length>1){
+    near={ids:live.map(r=>r.id),
+      msg:"Votre ville a produit un vrai cas de fratrie gémellaire. Ces lignes partagent le même <code>BEN_NIR_PSA</code> et ne se distinguent que par le <code>BEN_RNG_GEM</code>. Ce n'est pas un piège inventé pour le jeu : c'est la conséquence mécanique de la fabrication du pseudo-NIR, qui combine le NIR de l'ouvreur de droit, la date de naissance et le sexe du bénéficiaire."};
+    need.push({k:"BEN_RNG_GEM",v:b.BEN_RNG_GEM});
+    live=live.filter(r=>String(r.BEN_RNG_GEM)===String(b.BEN_RNG_GEM));
+  }
+  if(live.length!==1||!need.length)return null;
+  const filters=[],clues=[],ids=[];
+  need.forEach((c,i)=>{const id="n"+i;ids.push(id);
+    filters.push({id,sql:cabSql(c.k,c.v),k:c.k,v:c.v});
+    clues.push({f:id,t:cabLabel(c.k,c.v),hidden:!!near&&c.k==="BEN_RNG_GEM"});});
+  let d=0;
+  ["BEN_SEX_COD","BEN_RES_DPT","BEN_CDI_NIR","BEN_NAI_ANN"].forEach(k=>{
+    if(d>=3)return;
+    const o=rows.find(r=>String(r[k])!==String(b[k]));
+    if(o){filters.push({id:"d"+d,sql:cabSql(k,o[k]),k,v:o[k]});d++;}});
+  const seul=need.length<2;
+  return {type:"filtre",sprite:"nul",
+    brief:"Le dossier ne nomme personne : il décrit. Voici "+rows.length+" lignes du référentiel de <b>votre</b> ville. Réduisez-les à une seule.",
+    cols:CCOLS,rows,filters:cabShuf(filters),need:ids,clues,target:[1],near,
+    win:"Ligne unique. Le Patient Zéro de votre ville porte l'identifiant <code>"+b.BEN_NIR_PSA+"</code>, rang "+b.BEN_RNG_GEM+". Tout le reste du dossier parle de lui."
+      +(seul?" <br><br><b>Et remarquez ce qui vient de se passer : un seul critère a suffi.</b> Votre ville est trop petite pour que "
+        +cabLabel(need[0].k,need[0].v).toLowerCase()+" désigne plusieurs personnes. C'est exactement le risque de ré-identification "
+        +"dans les petits effectifs : aucune de ces variables n'identifie personne à l'échelle de la France, mais sur une commune "
+        +"de trois cents habitants, « né en "+(b.BEN_NAI_ANN||"?")+" » peut ne viser qu'un seul assuré. D'où la règle de "
+        +"non-diffusion des effectifs faibles. Faites grandir la ville et rejouez cette épreuve : il faudra plusieurs critères.":"")};
+}
+function cabPrs(P){
+  const z=P.pz;if(z.prs.length<4)return null;
+  const ok=z.prs.filter(r=>+r.DPN_QLF!==71&&+r.CPL_MAJ_TOP!==2).length;
+  if(ok===z.prs.length)return null;
+  return {type:"num",sprite:"dbl",unit:"lignes",answer:ok,
+    q:"Le dossier contient <b>"+z.prs.length+"</b> lignes <code>ER_PRS_F</code> pour ce bénéficiaire. Combien en restent après <code>DPN_QLF &lt;&gt; 71 AND CPL_MAJ_TOP &lt;&gt; 2</code> ?",
+    hint:"Comptez dans le dossier, sous les épreuves : onglet <code>ER_PRS_F</code>, colonnes <code>DPN_QLF</code> et <code>CPL_MAJ_TOP</code>.",
+    why:"Sur "+z.prs.length+" lignes, "+(z.prs.length-ok)+" sautent. À l'échelle de la ville entière l'écart est le même : <b>"+P.agg.prs[0]+"</b> lignes brutes contre <b>"+P.agg.prs[1]+"</b> après filtres. <code>DPN_QLF</code> à 71 ou 72 marque une ligne qui n'est pas une dépense remboursée par le régime obligatoire, et il faut appliquer le même filtre sur <code>PRS_DPN_QLP</code>. <code>CPL_MAJ_TOP = 2</code> marque une majoration : on la retire pour <b>dénombrer</b> des actes, on la garde pour <b>sommer</b> des montants. Le piège est de n'appliquer qu'un seul des deux filtres."};
+}
+function cabJoin(P){
+  const z=P.pz,out=[];
+  [["pha","ER_PHA_F",r=>"CIP "+r.PHA_PRS_C13+" ×"+r.PHA_ACT_QSN],
+   ["bio","ER_BIO_F",r=>"NABM "+r.BIO_PRS_IDE+" ×"+r.BIO_ACT_QSN],
+   ["cam","ER_CAM_F",r=>"CCAM "+r.CAM_PRS_IDE]].forEach(function(e){
+    const k=e[0],t=e[1],fmt=e[2];
+    z[k].slice(-2).forEach(r=>{
+      const m=z.prs.find(p=>String(p.PRS_ORD_NUM)===String(r.PRS_ORD_NUM));
+      if(m&&out.length<3)out.push({t,r,m,fmt});});});
+  if(out.length<2)return null;
+  const left=out.map((o,i)=>({id:"j"+i,
+    t:"<code>"+o.t+"</code> — "+o.fmt(o.r)+"<br><span style='color:var(--faint);font-size:11.5px'>ORG_CLE_NUM "+o.r.ORG_CLE_NUM+" · DCT_ORD_NUM "+o.r.DCT_ORD_NUM+" · PRS_ORD_NUM "+o.r.PRS_ORD_NUM+"</span>"}));
+  const right=cabShuf(out.map((o,i)=>({id:"j"+i,
+    t:"<code>ER_PRS_F</code> — PRS_NAT_REF "+o.m.PRS_NAT_REF+", "+o.m.BSE_REM_MNT+" € le "+o.m.EXE_SOI_DTD+"<br><span style='color:var(--faint);font-size:11.5px'>ORG_CLE_NUM "+o.m.ORG_CLE_NUM+" · DCT_ORD_NUM "+o.m.DCT_ORD_NUM+" · PRS_ORD_NUM "+o.m.PRS_ORD_NUM+"</span>"})));
+  return {type:"paires",
+    brief:"Les tables affinées de votre ville, et les lignes de la table pivot. Reliez chaque ligne de détail à la prestation dont elle est le détail.",
+    left,right,
+    why:"La jointure passe par les <b>clés de flux</b> : <code>FLX_DIS_DTD</code>, <code>FLX_TRT_DTD</code>, <code>FLX_EMT_TYP</code>, <code>FLX_EMT_NUM</code>, <code>FLX_EMT_ORD</code>, <code>ORG_CLE_NUM</code>, <code>DCT_ORD_NUM</code>, <code>PRS_ORD_NUM</code>. Une ligne du DCIR est identifiée par son flux : d'où elle vient, quand elle est arrivée, quel document et quel rang dans le document. Le bénéficiaire n'est qu'un attribut de la ligne, pas sa clé. Joindre <code>ER_PRS_F</code> à une table affinée sur <code>BEN_NIR_PSA</code> produit un produit cartésien — et sur une partie seulement des clés, des doublons silencieux qui multiplient les montants sans lever la moindre erreur."};
+}
+function cabMco(P){
+  const z=P.pz;if(!z.mco.length)return null;
+  const m=z.mco[z.mco.length-1];
+  const err=String(m.GRG_GHM).slice(0,2)==="90";
+  const das=z.mcod.filter(d=>String(d.RSA_NUM)===String(m.RSA_NUM)).map(d=>d.ASS_DGN);
+  const SOR={0:"un transfert provisoire pour réalisation d'un acte",6:"une mutation vers une autre unité du même établissement",7:"un transfert définitif vers un autre établissement",8:"un retour à domicile",9:"un décès"};
+  const opts=[];
+  if(err){
+    opts.push({t:"C'est un séjour en <b>erreur de groupage</b> : <code>GRG_GHM</code> commence par 90, il faut l'exclure avant toute analyse.",ok:true});
+    opts.push({t:"C'est un séjour valide : <code>GRG_GHM</code> est renseigné, donc le groupage a réussi.",ok:false});
+    opts.push({t:"Il suffit de le reclasser à la main dans le GHM le plus proche.",ok:false});
+  }else{
+    const wrong=m.SOR_MOD===9?8:9;
+    opts.push({t:"<code>SOR_MOD = "+m.SOR_MOD+"</code> signale "+(SOR[m.SOR_MOD]||"un mode de sortie non standard")+".",ok:true});
+    opts.push({t:"<code>SOR_MOD = "+m.SOR_MOD+"</code> signale "+(SOR[wrong]||"autre chose")+".",ok:false});
+    opts.push({t:"Les diagnostics associés de ce séjour décrivent le motif de l'admission, au même titre que le <code>DGN_PAL</code>.",ok:false});
+  }
+  return {type:"qcm",sprite:"troll",ennemi:"SÉJOUR "+m.ETA_NUM+" / "+m.RSA_NUM,
+    opts:cabShuf(opts),
+    q:"Son dernier séjour, le "+m.ENT_DAT+" : <code>GRG_GHM = "+m.GRG_GHM+"</code>, <code>DGN_PAL = "+m.DGN_PAL+"</code>, <code>SOR_MOD = "+m.SOR_MOD+"</code>, <code>SEJ_NBJ = "+m.SEJ_NBJ+"</code>"+(das.length?", diagnostics associés "+das.join(", "):"")+". Qu'en dites-vous ?",
+    why:"Modalités de <code>SOR_MOD</code> : 0 transfert provisoire, 6 mutation, 7 transfert définitif, 8 domicile, <b>9 décès</b>. La clé du séjour est <code>ETA_NUM</code> + <code>RSA_NUM</code> — ici "+m.ETA_NUM+" / "+m.RSA_NUM+" — et <code>RSA_NUM</code> seul ne vaut rien, puisqu'il n'est unique qu'à l'intérieur d'un établissement et d'une année. Votre ville a produit <b>"+P.agg.mco[0]+"</b> séjours, dont <b>"+(P.agg.mco[0]-P.agg.mco[1])+"</b> à écarter : GHM en 90, ou <code>SEJ_TYP = 'B'</code> pour les prestations inter-établissements, qui remontent dans deux établissements à la fois."};
+}
+function cabAld(P){
+  const z=P.pz;if(!z.imb.length)return null;
+  const yrs=z.imb.map(r=>+String(r.IMB_ALD_DTD).slice(0,4)).filter(y=>y>1900);
+  if(!yrs.length)return null;
+  const y=Math.max.apply(null,yrs);
+  const from=Math.min.apply(null,yrs)-1,to=y+3;
+  const rows=z.imb.map((r,i)=>{
+    const open=String(r.IMB_ALD_DTF).slice(0,4)==="1600";
+    const d0=+String(r.IMB_ALD_DTD).slice(0,4),d1=open?to:+String(r.IMB_ALD_DTF).slice(0,4);
+    const ald=[41,43,45].indexOf(+r.IMB_ETM_NAT)>=0;
+    return {id:"a"+i,lbl:"ALD n°"+r.IMB_ALD_NUM+(ald?"":" — motif hors ALD"),
+      cod:r.MED_MTF_COD,num:"",nat:r.IMB_ETM_NAT,dtd:r.IMB_ALD_DTD,dtf:r.IMB_ALD_DTF,
+      ok:ald&&d0<=y&&d1>=y};});
+  if(!rows.some(r=>r.ok))return null;
+  return {type:"periode",
+    brief:"Les exonérations réellement ouvertes pour ce bénéficiaire dans votre ville. Sélectionnez celles qui correspondent à une <b>ALD active en "+y+"</b>.",
+    axis:{from,to,mark:y},rows,
+    why:"Deux pièges, tous les deux présents dans vos données. <b><code>IMB_ALD_DTF = '1600-01-01'</code> n'est pas une date</b> : c'est la valeur manquante du SNDS, et ici elle veut dire « exonération toujours en cours ». La requête s'écrit <code>IMB_ALD_DTF &gt;= '"+y+"-01-01' OR IMB_ALD_DTF = '1600-01-01'</code>. Ensuite le motif : <code>IMB_ETM_NAT</code> doit être dans <code>(41, 43, 45)</code> pour isoler les vraies ALD — la table porte aussi les accidents du travail, les maladies professionnelles, l'invalidité et le 6ᵉ mois de grossesse. Sur l'ensemble de la ville : <b>"+P.agg.imb[0]+"</b> lignes, dont <b>"+P.agg.imb[1]+"</b> seulement sont des ALD. Et <code>MED_MTF_COD</code> est codé sur <b>3 caractères</b> : une requête sur un code à 4 positions ne trouve rien."};
+}
+function cabDays(P){
+  const z=P.pz;if(!z.mco.length&&!z.had.length)return null;
+  const iv=[];let naive=0;
+  z.mco.forEach(m=>{const a=cabDay(m.ENT_DAT),n=+m.SEJ_NBJ||0;if(a!=null){iv.push([a,a+n]);naive+=n;}});
+  z.had.forEach(h=>{const a=cabDay(h.HAD_SOI_DTD),b=cabDay(h.HAD_SOI_DTF);
+    if(a!=null&&b!=null&&b>=a){iv.push([a,b]);naive+=b-a;}});
+  const u=cabUnion(iv);
+  if(naive<=u||u<=0)return null;
+  return {type:"num",sprite:"money",unit:"journées",answer:u,
+    q:"Additionnez naïvement ses journées d'hospitalisation — les <code>SEJ_NBJ</code> du MCO et les <code>HAD_SOI_DTF − HAD_SOI_DTD</code> de l'HAD — et vous obtenez <b>"+naive+"</b>. Combien de journées <b>distinctes</b> a-t-il réellement passées en hospitalisation ?",
+    hint:"Tracez ses séjours sur un calendrier : certains se recouvrent. Les dates sont dans le dossier, onglets <code>T_MCOaaB</code> et <code>T_HADaaB</code>.",
+    why:"<b>"+(naive-u)+" journées n'existent pas.</b> Elles viennent du chevauchement entre un séjour MCO et une prise en charge HAD, ou entre deux séjours : deux hospitalisations complètes ne peuvent pas couvrir la même journée. La bonne méthode traite les épisodes comme des <b>intervalles</b> : on les trie, on fusionne ceux qui se recouvrent, puis on mesure l'union. Sur une cohorte entière, ce biais se compte en millions de journées fantômes — et il gonfle toujours dans le même sens."};
+}
+function cabDeath(P){
+  const z=P.pz,a=P.agg,hors=Math.max(0,a.dcd-a.mcoDcd);
+  if(!a.dcd)return null;
+  const mort=z.dcd.length?z.dcd[0]:null;
+  const opts=[
+    {t:"Non : "+a.dcd+" décès figurent dans <code>KI_CCI_R</code>, mais seulement "+a.mcoDcd+" portent <code>SOR_MOD = 9</code> dans le PMSI. Les "+hors+" autres sont morts ailleurs qu'à l'hôpital.",ok:true},
+    {t:"Oui : tout décès laisse une trace hospitalière, donc les deux comptes coïncident.",ok:false},
+    {t:"Non, mais l'écart vient d'un bug : il faut retenir le chiffre du PMSI, plus fiable.",ok:false}
+  ];
+  return {type:"qcm",sprite:"rgpd",ennemi:"LE REGISTRE DES OMBRES",opts:cabShuf(opts),
+    q:"Dernière épreuve"+(mort?", et elle le concerne : ce bénéficiaire est mort le "+mort.BEN_DCD_DTE+", cause initiale <code>"+mort.DCD_CIM_COD+"</code>, <code>DCD_LIE_COD = "+mort.DCD_LIE_COD+"</code>. ":". ")+"Peut-on compter les décès de votre ville en interrogeant le seul PMSI ?",
+    why:"Compter les décès dans le PMSI ne compte que les morts <b>à l'hôpital</b>. Les morts à domicile, sur la route ou à la piscine n'y figurent pas : elles ne sont que dans <code>KI_CCI_R</code>, alimentée par les certificats de décès. Deux autres précautions. <code>DCD_CIM_COD</code> porte la <b>cause initiale</b> — ce qui a déclenché la séquence, pas ce qui a tué ; l'arrêt cardiaque n'y figure presque jamais, et l'ensemble des causes mentionnées sur le certificat est dans <code>KI_ECD_R</code>. Et <code>R99</code>, la cause indéterminée, désigne des décès bien réels : les exclure sans le dire tronque le dénominateur."};
+}
+function cabBuild(P){
+  const out=[];
+  [cabFiltre,cabPrs,cabJoin,cabMco,cabAld,cabDays,cabDeath].forEach(f=>{
+    if(out.length>=6)return;
+    let s=null;try{s=f(P);}catch(e){s=null;}
+    if(s)out.push(s);});
+  return out;
+}
+
+/* ---- panneau dossier ---- */
+function cabTables(){
+  const z=CAB.data.pz;
+  return {IR_BEN_R:[z.ben].concat(CAB.data.pool),ER_PRS_F:z.prs,ER_PHA_F:z.pha,ER_BIO_F:z.bio,
+    ER_CAM_F:z.cam,T_MCOaaB:z.mco,T_MCOaaD:z.mcod,T_SSRaaB:z.ssr,T_HADaaB:z.had,
+    IR_IMB_R:z.imb,KI_CCI_R:z.dcd};
+}
+function cabDossier(card){
+  const T0=cabTables(),P=CAB.data;
+  if(!T0[CAB.tab]||!T0[CAB.tab].length)CAB.tab=Object.keys(T0).find(k=>T0[k].length)||"IR_BEN_R";
+  card.innerHTML="";
+  const hd=el("div","dosshd",`<h3>📁 LE DOSSIER — ${P.pz.ben.BEN_NIR_PSA} / rang ${P.pz.ben.BEN_RNG_GEM}</h3><span class="spacer"></span>`);
+  const ch=el("button","btn sm ghost","↻ AUTRE DOSSIER");
+  ch.onclick=()=>{CAB.data=null;try{localStorage.removeItem("grimoire-dossier");}catch(e){}sfx("click");dunStop();drawImport();};
+  hd.appendChild(ch);card.appendChild(hd);
+  card.appendChild(el("p",null,`<span style="font-size:12.5px;color:var(--dim)">Ville au ${P.meta&&P.meta.date?P.meta.date:"?"} · ${P.meta&&P.meta.pop!=null?P.meta.pop:"?"} assurés · ${P.agg.prs[0]} prestations · ${P.agg.mco[0]} séjours MCO · ${P.agg.dcd} décès. Les épreuves ci-dessus se répondent ici.</span>`));
+  const tabs=el("div","chips");
+  Object.keys(T0).forEach(k=>{
+    const b=el("button","chip",k+" ("+T0[k].length+")");
+    b.setAttribute("aria-pressed",k===CAB.tab?"true":"false");
+    b.disabled=!T0[k].length;
+    b.onclick=()=>{CAB.tab=k;sfx("click");cabDossier(card);};
+    tabs.appendChild(b);});
+  card.appendChild(tabs);
+  const a=T0[CAB.tab],cols=a.length?Object.keys(a[0]):[];
+  const w=el("div","tscroll");w.style.marginTop="9px";
+  const t=el("table","data");
+  t.innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>`+
+    (a.length?a.map(r=>`<tr>${cols.map(c=>`<td>${r[c]==null?"":r[c]}</td>`).join("")}</tr>`).join("")
+      :`<tr><td style="color:#8f96c0">aucune ligne</td></tr>`)+`</tbody>`;
+  w.appendChild(t);card.appendChild(w);
+}
+
+/* ---- écran d'import ---- */
+function drawImport(err){
+  const v=$("#view");v.innerHTML="";
+  const s0=el("section","lvl");
+  const hero=el("div","hero");
+  hero.innerHTML=sceneCabinet()+`<div class="cap"><h2>PONT — Le Cabinet d'Analyse</h2><span class="spacer"></span><span class="tbl">Dossier importé</span></div>`;
+  s0.appendChild(hero);
+  const c=el("div","card");
+  c.innerHTML=`<h3>UN DOSSIER, PAS UNE BASE</h3>
+    <div class="narr">Les onze salles précédentes vous ont appris à lire des tables écrites d'avance. Ici, rien n'est écrit d'avance. <em>« Apportez-moi un dossier, et je poserai mes questions dessus. »</em><br><br>C'est exactement ce qui sort d'un portail SNDS : jamais la base, toujours un <b>résultat</b>. Faites tourner <b>SiNDS City</b>, laissez un habitant accumuler un vrai parcours de soins, exportez son dossier, et collez le code ici. Les épreuves seront <b>calculées sur vos données</b>.</div>
+    <ol class="steps3" style="margin:14px 0">
+      <li><span><b>Ouvrez SiNDS City</b> et lancez la simulation. Construisez de quoi produire des lignes : un médecin, une pharmacie, un laboratoire, un hôpital, et si possible un SMR et une HAD.</span></li>
+      <li><span>Laissez tourner en vitesse ×4 jusqu'à <b>au moins 40 prestations</b>. Plus le parcours est riche, plus les épreuves seront nombreuses.</span></li>
+      <li><span>Dans l'explorateur de données, cliquez <b>Exporter un dossier Patient Zéro</b>, puis <b>Copier le dossier</b>.</span></li>
+      <li><span>Collez le code ci-dessous. Il reste dans votre navigateur et ne quitte jamais cette page.</span></li>
+    </ol>`;
+  const ta=document.createElement("textarea");ta.className="impta";ta.id="impin";
+  ta.setAttribute("aria-label","Code du dossier exporté");
+  ta.placeholder="SNDS1:eyJ2IjoxLCJtZXRhIjp7...";
+  c.appendChild(ta);
+  const note=el("div",null);note.style.marginTop="10px";c.appendChild(note);
+  if(err)fb(note,"ko","DOSSIER INEXPLOITABLE",err);
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const go=el("button","btn pri","🔎 ANALYSER LE DOSSIER");go.dataset.primary="1";
+  go.onclick=()=>{
+    const P=cabDecode(ta.value);
+    note.innerHTML="";
+    if(!P){sfx("ko");shake();
+      fb(note,"ko","CODE ILLISIBLE","Ce n'est pas un dossier SiNDS City. Recopiez le code entier, en commençant par <code>SNDS1:</code>, sans rien couper.");return;}
+    const st=cabBuild(P);
+    if(!st.length){sfx("ko");
+      fb(note,"ko","DOSSIER TROP MINCE","Le code est valide mais le parcours est trop pauvre pour bâtir une seule épreuve. Relancez la ville, laissez-la tourner plus longtemps, et exportez à nouveau.");return;}
+    CAB.data=P;cabStore(ta.value.trim());sfx("level");flash("#55cf84");
+    renderLevel(LEVELS.findIndex(l=>l.import));
+  };
+  row.appendChild(go);
+  const mb=el("button","btn","↩ CARTE DU MONDE");mb.onclick=renderMap;row.appendChild(mb);
+  c.appendChild(row);
+  s0.appendChild(c);
+  v.appendChild(s0);v.appendChild(footer());
+  window.scrollTo(0,0);
+}
+
+/* ---- moteur : réponse chiffrée ---- */
+ENG.num=function(box,st){
+  if(st.sprite){const eb=el("div","enemybar");
+    eb.innerHTML=px(st.sprite,3).replace('class="spr"','class="spr idle"');box.appendChild(eb);}
+  box.appendChild(el("div","q",st.q));
+  const r=el("div","numrow");
+  const inp=document.createElement("input");
+  inp.type="text";inp.inputMode="numeric";inp.className="numin";inp.id="num"+CUR.step;
+  inp.setAttribute("aria-label","Réponse chiffrée");inp.placeholder="?";
+  r.append(inp,el("span","numu",st.unit||""));box.appendChild(r);
+  if(st.hint)box.appendChild(el("div","hint",st.hint));
+  const row=el("div",null);row.style.cssText="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap";
+  const vb=el("button","btn pri","VALIDER");vb.dataset.primary="1";row.appendChild(vb);box.appendChild(row);
+  vb.onclick=()=>{
+    const v=parseInt(String(inp.value).replace(/[^0-9-]/g,""),10);
+    if(isNaN(v)){sfx("ko");inp.focus();return;}
+    inp.disabled=true;
+    if(v===st.answer){good();sfx("ok");flash("#55cf84");fb(box,"ok","EXACT","");}
+    else{CUR.errs++;ding(5);
+      fb(box,"ko","FAUX","Vous avez répondu <b>"+v+"</b>. La réponse est <b>"+st.answer+"</b> "+(st.unit||"")+".");}
+    fb(box,"info","POURQUOI",st.why);
+    vb.remove();nextBtn(box);
+  };
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();vb.click();}});
+};
+
+/* ====================== GRIMOIRE ====================== */
+function strip(h){const d=document.createElement("div");d.innerHTML=h;return (d.textContent||"").replace(/\s+/g," ").trim();}
+function openSheet(){
+  const bd=$("#sheet-bd");bd.innerHTML="";
+  const pct=Math.round(S.loot.length/TOTAL_LOOT*100);
+  bd.appendChild(el("div","rowlab",`<span>Complétude du Grimoire</span><span>${S.loot.length} / ${TOTAL_LOOT} — ${pct}%</span>`));
+  const bar=el("div","bar",`<i style="width:${pct}%"></i>`);bd.appendChild(bar);
+  if(!S.loot.length){
+    bd.appendChild(el("div","empty","Le Grimoire est vide. Terminez une épreuve pour y consigner vos premières variables."));
+  }else{
+    const w=el("div","tscroll");
+    const t=el("table","gr");
+    t.innerHTML=`<thead><tr><th>Table source</th><th>Variable clé</th><th>Signification</th><th>Piège à éviter</th></tr></thead><tbody>`+
+      S.loot.map(r=>`<tr><td class="src">${r.src}</td><td class="var">${r.v}</td><td>${r.d}</td><td class="tr">${r.p||"—"}</td></tr>`).join("")+`</tbody>`;
+    w.appendChild(t);bd.appendChild(w);
+    const ta=el("textarea","csv");ta.id="csvout";ta.readOnly=true;
+    ta.value="Table source;Variable cle;Signification;Piege a eviter\n"+
+      S.loot.map(r=>[r.src,r.v,strip(r.d),strip(r.p)].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(";")).join("\n");
+    bd.appendChild(el("h4",null,"EXPORT CSV (séparateur « ; », prêt pour Excel)"));
+    bd.appendChild(ta);
+  }
+  const got=TRO.filter(t=>S.tro[t.id]).length;
+  bd.appendChild(el("h4",null,`🏆 TROPHÉES — ${got} / ${TRO.length}`));
+  const tw=el("div","trophies");
+  TRO.forEach(t=>tw.appendChild(el("div","tro"+(S.tro[t.id]?" got":""),
+    `<b>${S.tro[t.id]?t.n:"? ? ?"}</b><span>${t.d}</span>`)));
+  bd.appendChild(tw);
+  $("#sheet").hidden=false;$("#b-close").focus();
+}
+$("#b-grim").onclick=()=>{sfx("pick");document.querySelector("#sheet h2").textContent="📖 GRIMOIRE TABULAIRE";openSheet();};
+$("#mute").onclick=()=>{MUTE=!MUTE;$("#mute").textContent=MUTE?"🔇":"🔊";
+  try{localStorage.setItem("grimoire-mute",MUTE?"1":"0");}catch(e){}
+  if(!MUTE)sfx("ok");};
+if(MUTE)$("#mute").textContent="🔇";
+$("#b-close").onclick=()=>{$("#sheet").hidden=true;};
+$("#b-map").onclick=renderMap;
+$("#b-csv").onclick=async()=>{
+  const ta=$("#csvout");if(!ta)return;
+  try{await navigator.clipboard.writeText(ta.value);$("#b-csv").textContent="✓ COPIÉ";setTimeout(()=>$("#b-csv").textContent="⎘ COPIER LE CSV",1800);}
+  catch(e){ta.focus();ta.select();$("#b-csv").textContent="SÉLECTIONNÉ — ⌘C";setTimeout(()=>$("#b-csv").textContent="⎘ COPIER LE CSV",2400);}
+};
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){$("#sheet").hidden=true;return;}
+  if(!$("#sheet").hidden)return;
+  if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  const box=$("#step");if(!box)return;
+  if(e.key==="Enter"){const p=box.querySelector('[data-primary="1"]:not([disabled])');if(p){e.preventDefault();p.click();}return;}
+  if(/^[1-9]$/.test(e.key)){
+    const opts=box.querySelectorAll(".opt:not([disabled])");
+    const n=+e.key-1;if(opts[n]){e.preventDefault();opts[n].click();opts[n].classList.add("sqz");setTimeout(()=>opts[n].classList.remove("sqz"),320);}
+  }
+});
+
+/* ====================== BOOT ====================== */
+function start(){
+  load();
+  try{const r=localStorage.getItem("grimoire-dossier");if(r)CAB.data=cabDecode(r);}catch(e){}
+  hud();renderMap();
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready){
+  window.claude.hot.snapshot(()=>({S:JSON.parse(JSON.stringify({done:S.done,loot:S.loot,lootKeys:S.lootKeys,rig:S.rig,rgpd:S.rgpd,tent:S.tent}))}));
+  window.claude.hot.ready(d=>{if(d&&d.S)Object.assign(S,d.S);hud();renderMap();});
+}else start();
+</script>
+
+</body></html>

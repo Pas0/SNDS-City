@@ -1,0 +1,70 @@
+{
+  "genere_le": "2026-12-14",
+  "ville": {
+    "date": "2019-06-30",
+    "pop": 35,
+    "remb": 330461,
+    "acces": 59,
+    "build": [
+      "DOC",
+      "HOP",
+      "PHA",
+      "CIM"
+    ],
+    "pol": {
+      "parcours": true,
+      "vaccin": false,
+      "c2s": true,
+      "depistage": false
+    }
+  },
+  "patient": {
+    "BEN_NIR_PSA": "3DA03292",
+    "BEN_RNG_GEM": 1,
+    "BEN_NAI_ANN": 1995,
+    "BEN_SEX_COD": 2,
+    "BEN_CMU_TOP": 0,
+    "BEN_RES_DPT": "095",
+    "BEN_RES_COM": "923",
+    "BEN_CDI_NIR": "00",
+    "BEN_DCD_AME": "160001"
+  },
+  "agregats": {
+    "ben": [
+      66,
+      59
+    ],
+    "prs": [
+      93,
+      73
+    ],
+    "mco": [
+      76,
+      72
+    ],
+    "ssr": [
+      0,
+      0
+    ],
+    "had": [
+      0,
+      0
+    ],
+    "imb": [
+      11,
+      11
+    ],
+    "dcd": 31,
+    "mcoDcd": 7,
+    "dp": [
+      [
+        "S060",
+        45
+      ],
+      [
+        "K350",
+        31
+      ]
+    ]
+  }
+}

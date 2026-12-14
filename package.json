@@ -1,0 +1,14 @@
+{
+  "name": "snds-city",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Jeux pedagogiques sur le Systeme national des donnees de sante",
+  "scripts": {
+    "build": "python3 tools/build.py",
+    "serve": "python3 tools/serve.py",
+    "test": "python3 tools/build.py && node tests/e2e.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}
