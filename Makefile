@@ -1,10 +1,11 @@
-.PHONY: help build fiche serve test dossier clean
+.PHONY: help build fiche ville serve test dossier clean
 .DEFAULT_GOAL := help
 
 help:
 	@echo ""
 	@echo "  make build     src/ -> dist/ (un fichier par page)"
 	@echo "  make fiche     dist/fiche.html, l'aide-memoire imprimable"
+	@echo "  make ville     regenere la ville de demonstration de La Console"
 	@echo "  make serve     http://localhost:8000/dist/"
 	@echo "  make test      bout en bout + regenere tests/fixtures/dossier.txt"
 	@echo "  make dossier   affiche le dossier Patient Zero a coller dans le Grimoire"
@@ -16,6 +17,10 @@ help:
 
 build:
 	@python3 tools/build.py
+
+ville: build
+	@node tools/ville.js
+	@python3 tools/build.py >/dev/null
 
 fiche: build
 	@node tools/fiche.js

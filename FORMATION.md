@@ -19,6 +19,7 @@ sur une clé, ouvrez `index.html`. Aucune installation, aucun compte, aucune don
 | `dist/parcours.html` | vous, projeté ou sur votre écran |
 | `dist/city.html` | les participants |
 | `dist/grimoire.html` | les participants |
+| `dist/sql.html` | les participants, si le groupe écrit du SQL |
 | `dist/fiche.html` | imprimé, un par personne |
 
 ## Public et prérequis
@@ -60,6 +61,22 @@ fusionnant les intervalles. Beaucoup d'analyses publiées ne le font pas.
 **« Pourquoi mon niveau SMR n'apparaît pas au Cabinet ? »** Parce que personne n'a construit de
 SMR dans la ville. Les données disponibles décident des questions qu'on peut poser : c'est la
 contrainte d'un vrai protocole, pas un bug.
+
+## La Console SQL
+
+Pour un public qui écrit des requêtes, ajoutez vingt minutes et `dist/sql.html`. Huit exercices
+gradués, un vrai SQLite, et un diagnostic qui dit *combien* de lignes sont en trop plutôt que
+« faux ». Deux choses à savoir avant la séance :
+
+- Collez le code produit par **exporter la ville** dans SiNDS City, pas le dossier du Patient Zéro.
+  Le dossier décrit une personne : on n'y apprend pas à écrire un `GROUP BY`, et la console le dit.
+- Un exercice dont le piège donne la même réponse que la bonne requête est signalé **sans objet**
+  et refuse d'être validé. Sur une ville jeune, où personne n'est encore ayant droit, l'exercice 1
+  peut tomber dans ce cas : laissez tourner la ville plus longtemps.
+
+L'exercice 4 est celui qui marque le plus : joindre `ER_PHA_F` à `ER_PRS_F` sur le seul
+bénéficiaire donne un nombre plausible, et faux d'un facteur dix. C'est le produit cartésien, et
+c'est la façon la plus courante de publier un chiffre qui n'existe pas.
 
 ## Ce que le support n'est pas
 

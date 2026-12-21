@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Console SNDS — écrire de vraies requêtes</title>
+<style>
+:root{--bg:#0b0d1a;--pan:#12152a;--pan2:#171b33;--l:#2f3660;--t:#e9ecf8;--dim:#8f96c0;
+      --am:#f7b733;--vt:#3ad8d2;--ok:#55cf84;--ko:#ef5f7b;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+h1{font:700 23px/1.2 system-ui;margin:0 0 3px;letter-spacing:-.3px}
+h1 span{color:var(--am)}
+.sub{color:var(--dim);font-size:14px;margin:0 0 18px}
+code,kbd{font:600 12.5px var(--mono);background:#05070f;color:var(--am);padding:1px 5px;border-radius:3px}
+kbd{color:var(--vt)}
+.card{background:var(--pan);border:1px solid var(--l);border-radius:10px;padding:15px 17px;margin:0 0 14px}
+.card h3{font:700 12px system-ui;letter-spacing:.09em;text-transform:uppercase;color:var(--am);margin:0 0 10px}
+button{font:600 13px system-ui;padding:8px 14px;border-radius:7px;border:1px solid var(--l);
+  background:var(--pan2);color:var(--t);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--vt);color:var(--vt)}
+button.k{background:var(--am);border-color:var(--am);color:#17120a}
+button.k:hover:not(:disabled){color:#17120a;filter:brightness(1.1)}
+button:disabled{opacity:.45;cursor:default}
+textarea{width:100%;background:#05070f;color:var(--t);border:1px solid var(--l);border-radius:8px;
+  padding:11px 13px;font:13.5px/1.6 var(--mono);resize:vertical;tab-size:2}
+textarea:focus{outline:none;border-color:var(--vt)}
+.cols{display:grid;grid-template-columns:270px 1fr;gap:14px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.tb{font:12.5px var(--mono);color:var(--dim)}
+.tb b{display:block;color:var(--vt);cursor:pointer;margin:9px 0 2px;font-size:13px}
+.tb b:hover{color:var(--am)}
+.tb b span{color:var(--dim);font-weight:400;font-size:11px}
+.tb i{font-style:normal;display:inline-block;margin:0 7px 2px 0;cursor:pointer;color:#a9b0dd}
+.tb i:hover{color:var(--am)}
+.scroll{max-height:330px;overflow:auto}
+table.res{border-collapse:collapse;font:12.5px var(--mono);width:100%}
+table.res th{position:sticky;top:0;background:var(--pan2);text-align:left;padding:5px 9px;
+  border-bottom:1px solid var(--l);color:var(--am);white-space:nowrap;font-weight:600}
+table.res td{padding:3.5px 9px;border-bottom:1px solid #1b1f38;white-space:nowrap}
+table.res tr:hover td{background:#171b33}
+.fb{border-radius:8px;padding:10px 13px;margin:11px 0 0;font-size:14px;border-left:3px solid}
+.fb>b:first-child{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.fb.ok{border-color:var(--ok);background:#0f2318;color:#cbf0db}
+.fb.ko{border-color:var(--ko);background:#241219;color:#f6ccd6}
+.fb.info{border-color:var(--vt);background:#0e2030;color:#cfe9f3}
+.ex{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 12px}
+.ex button{font-size:12px;padding:6px 11px}
+.ex button.cur{border-color:var(--am);color:var(--am)}
+.ex button.done{border-color:var(--ok);color:var(--ok)}
+.ex button.done::before{content:"✓ "}
+.bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:11px 0 0}
+.meta{margin-left:auto;font:12px var(--mono);color:var(--dim)}
+.hint{font-size:13px;color:var(--dim);margin:9px 0 0;border-top:1px solid var(--l);padding-top:9px}
+.lead{font-size:14.5px;margin:0 0 11px}
+#boot{text-align:center;color:var(--dim);padding:30px}
+</style></head><body>
+<div class="wrap">
+<h1>La <span>Console</span> SNDS</h1>
+<p class="sub">Un vrai moteur SQL, chargé avec les données de <b>votre</b> ville. Les tables, les noms de
+colonnes et les pièges sont ceux du SNDS ; les valeurs sont simulées.</p>
+
+<div id="boot" class="card">Chargement du moteur SQL…</div>
+<div id="app" hidden>
+
+ <div class="card" id="imp">
+  <h3>1 · Charger un dossier</h3>
+  <p class="lead">Collez le code <code>SNDS1:</code> produit par <b>SiNDS City</b> (bouton « sortie de
+  résultats »). Sans code, la console charge une ville de démonstration.</p>
+  <textarea id="code" rows="3" placeholder="SNDS1:eyJ2IjoxLCJtZXRhIjp7…"></textarea>
+  <div class="bar">
+    <button class="k" id="go">CHARGER</button>
+    <button id="demo">VILLE DE DÉMONSTRATION</button>
+    <span class="meta" id="impmeta"></span>
+  </div>
+  <div id="imperr"></div>
+ </div>
+
+ <div id="work" hidden>
+  <div class="cols">
+   <div class="card">
+    <h3>Schéma</h3>
+    <div class="tb scroll" id="schema"></div>
+    <p class="hint">Cliquez une table pour écrire un <code>SELECT</code>, une colonne pour l'insérer.</p>
+   </div>
+
+   <div>
+    <div class="card">
+     <h3>2 · Exercices</h3>
+     <div class="ex" id="exlist"></div>
+     <div id="enonce"></div>
+    </div>
+
+    <div class="card">
+     <h3>3 · Requête</h3>
+     <textarea id="sql" rows="7" spellcheck="false"></textarea>
+     <div class="bar">
+       <button class="k" id="run">EXÉCUTER <kbd>Ctrl ⏎</kbd></button>
+       <button id="check">VÉRIFIER MA RÉPONSE</button>
+       <button id="sol">VOIR LA SOLUTION</button>
+       <span class="meta" id="meta"></span>
+     </div>
+     <div id="fb"></div>
+    </div>
+
+    <div class="card">
+     <h3>Résultat</h3>
+     <div class="scroll"><table class="res" id="out"></table></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+</div>
+
+<script src="../../vendor/sql-asm.js"></script>
+<script>
+/* ============================================================================
+   La Console SNDS — un bac à sable SQL sur les données d'une partie de SiNDS City.
+   Le moteur est SQLite (sql.js, compilé en asm.js : aucun réseau, aucun serveur).
+   ========================================================================== */
+
+let SQL=null, DB=null, EX=0, FAIT={}, DEMO="";
+
+/* ---------- décodage du dossier, même format que Le Grimoire ---------- */
+/* Trois formats :
+   SNDS1  — le dossier d'un Patient Zero, celui que lit aussi Le Grimoire ;
+   SNDS2  — la ville entiere, compressee en gzip ;
+   SNDS2P — la ville entiere, sans compression, quand le navigateur n'a pas CompressionStream. */
+function b64oct(b64){
+  const bin=atob(b64),u=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return u;
+}
+async function decode(s){
+  s=(s||"").trim();
+  let j;
+  if(s.startsWith("SNDS2:")){
+    if(typeof DecompressionStream!=="function")
+      throw new Error("Ce navigateur ne sait pas décompresser ce format. Dans SiNDS City, le bouton d'export produit aussi une version non compressée.");
+    try{
+      const ds=new DecompressionStream("gzip"),w=ds.writable.getWriter();
+      w.write(b64oct(s.slice(6)));w.close();
+      j=JSON.parse(new TextDecoder().decode(await new Response(ds.readable).arrayBuffer()));
+    }catch(e){throw new Error("Le code est tronqué ou abîmé. Recopiez-le en entier.");}
+  }else if(s.startsWith("SNDS2P:")){
+    try{j=JSON.parse(decodeURIComponent(escape(atob(s.slice(7)))));}
+    catch(e){throw new Error("Le code est tronqué ou abîmé. Recopiez-le en entier.");}
+  }else if(s.startsWith("SNDS1:")){
+    try{j=JSON.parse(decodeURIComponent(escape(atob(s.slice(6)))));}
+    catch(e){throw new Error("Le code est tronqué ou abîmé. Recopiez-le en entier.");}
+  }else throw new Error("Ce n'est pas un code SiNDS City. Il doit commencer par SNDS1: ou SNDS2:.");
+  if(j.v!==1&&j.v!==2)throw new Error("Version de dossier inconnue : "+j.v);
+  return j;
+}
+
+/* ---------- construction de la base ---------- */
+function typeOf(rows,k){
+  for(const r of rows){const v=r[k];if(v===null||v===undefined)continue;
+    return typeof v==="number"?"INTEGER":"TEXT";}
+  return "TEXT";
+}
+function creer(P){
+  const d=new SQL.Database();
+  let tables;
+  if(P.v===2){
+    tables=P.tables;
+  }else{
+    const z=P.pz;
+    tables={
+      IR_BEN_R:[z.ben].concat(P.pool||[]),
+      ER_PRS_F:z.prs||[], ER_PHA_F:z.pha||[], ER_BIO_F:z.bio||[], ER_CAM_F:z.cam||[],
+      T_MCOaaB:z.mco||[], T_MCOaaD:z.mcod||[], T_SSRaaB:z.ssr||[],
+      T_HADaaB:z.had||[], T_HADaaC:z.hadc||[], IR_IMB_R:z.imb||[], KI_CCI_R:z.dcd||[]
+    };
+  }
+  Object.entries(tables).forEach(([t,rows])=>{
+    if(!rows.length){d.run(`CREATE TABLE ${t}(vide TEXT)`);return;}
+    const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+    d.run(`CREATE TABLE ${t} (${cols.map(c=>`"${c}" ${typeOf(rows,c)}`).join(", ")})`);
+    const st=d.prepare(`INSERT INTO ${t} VALUES (${cols.map(()=>"?").join(",")})`);
+    rows.forEach(r=>{st.run(cols.map(c=>r[c]===undefined?null:r[c]));});
+    st.free();
+  });
+  return {db:d,tables};
+}
+
+/* ---------- affichage ---------- */
+function el(id){return document.getElementById(id);}
+function esc(v){return String(v===null||v===undefined?"":v)
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function fb(cls,titre,txt){el("fb").innerHTML=`<div class="fb ${cls}"><b>${titre}</b><div>${txt}</div></div>`;}
+function table(res){
+  const o=el("out");
+  if(!res||!res.length){o.innerHTML=`<tbody><tr><td style="color:var(--dim)">Aucune ligne.</td></tr></tbody>`;return;}
+  const {columns,values}=res[0];
+  o.innerHTML=`<thead><tr>${columns.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`+
+    values.slice(0,300).map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")+`</tbody>`;
+}
+function schema(tables){
+  el("schema").innerHTML=Object.entries(tables).map(([t,rows])=>{
+    const cols=rows.length?[...new Set(rows.flatMap(r=>Object.keys(r)))]:[];
+    return `<b data-t="${t}">${t} <span>${rows.length} ligne${rows.length>1?"s":""}</span></b>`+
+      cols.map(c=>`<i data-c="${c}">${c}</i>`).join("");
+  }).join("");
+  el("schema").onclick=e=>{
+    const t=e.target.closest("b"),c=e.target.closest("i");
+    if(t)ecrire("SELECT *\nFROM "+t.dataset.t+"\nLIMIT 20;");
+    else if(c)insere(c.dataset.c);
+  };
+}
+function ecrire(s){el("sql").value=s;el("sql").focus();}
+function insere(s){
+  const a=el("sql"),p=a.selectionStart;
+  a.value=a.value.slice(0,p)+s+a.value.slice(a.selectionEnd);
+  a.selectionStart=a.selectionEnd=p+s.length;a.focus();
+}
+
+/* ---------- exécution ---------- */
+function lancer(sql){
+  const t0=performance.now();
+  const res=DB.exec(sql);
+  const ms=performance.now()-t0;
+  const n=res.length?res[0].values.length:0;
+  el("meta").textContent=`${n} ligne${n>1?"s":""} · ${ms.toFixed(1)} ms`;
+  return {res,n,ms};
+}
+function erreurFr(m){
+  m=String(m);
+  if(/no such table: (\w+)/i.test(m)){const t=m.match(/no such table: (\w+)/i)[1];
+    return `La table <code>${esc(t)}</code> n'existe pas dans ce dossier. Le panneau « schéma » liste
+            celles qui sont chargées — et une table vide dans votre ville reste vide ici.`;}
+  if(/no such column: ([\w.]+)/i.test(m)){const c=m.match(/no such column: ([\w.]+)/i)[1];
+    return `Pas de colonne <code>${esc(c)}</code>. Attention aux noms qui se ressemblent :
+            <code>GRG_GHM</code> n'est pas <code>GRG_GHS_NUM</code>, et le PMSI n'a pas de
+            <code>BEN_NIR_PSA</code> mais un <code>NIR_ANO_17</code>.`;}
+  if(/syntax error/i.test(m))return "Erreur de syntaxe. SQLite attend du SQL standard : "+esc(m);
+  return esc(m);
+}
+function executer(){
+  const sql=el("sql").value.trim();
+  if(!sql){fb("ko","Rien à exécuter","Écrivez une requête, ou cliquez une table dans le schéma.");return null;}
+  try{const r=lancer(sql);table(r.res);el("fb").innerHTML="";return r;}
+  catch(e){table(null);el("meta").textContent="";fb("ko","SQLite refuse la requête",erreurFr(e.message));return null;}
+}
+
+/* ============================ LES EXERCICES ============================
+   Chaque exercice porte une question, une requête de référence, et un
+   diagnostic : ce n'est pas « juste / faux », c'est « voici ce que votre
+   requête a compté de plus, et pourquoi ». */
+const EXOS=[
+ {t:"Compter des gens",
+  q:`Combien de <b>bénéficiaires</b> distincts le référentiel de cette ville contient-il ?`,
+  lecon:`Un bénéficiaire n'est pas un <code>BEN_NIR_PSA</code>. Le pseudo-NIR est celui de
+         l'<b>ouvrant droit</b> : les soins d'un enfant sont rattachés au NIR d'un parent, et
+         seul <code>BEN_RNG_GEM</code> les distingue.`,
+  ref:`SELECT COUNT(*) AS n FROM (SELECT DISTINCT BEN_NIR_PSA, BEN_RNG_GEM FROM IR_BEN_R)`,
+  piege:{sql:`SELECT COUNT(DISTINCT BEN_NIR_PSA) AS n FROM IR_BEN_R`,
+         dit:`Vous avez compté les pseudo-NIR distincts. C'est le nombre de <b>foyers</b>, pas de
+              personnes : il manque <code>BEN_RNG_GEM</code> dans la clé.`},
+  aide:`La clé d'un bénéficiaire est le <b>couple</b> (<code>BEN_NIR_PSA</code>, <code>BEN_RNG_GEM</code>).`},
+
+ {t:"Filtrer avant de compter",
+  q:`Combien de lignes de <code>ER_PRS_F</code> restent une fois posés les filtres recommandés :
+     lignes non annulées (<code>DPN_QLF</code> hors 71 et 72) et hors majorations
+     (<code>CPL_MAJ_TOP</code> différent de 2) ?`,
+  lecon:`Chaque chiffre du SNDS a deux valeurs, avant filtre et après. L'écart n'est pas du bruit :
+         ce sont des lignes techniques que personne ne veut compter comme des soins.`,
+  ref:`SELECT COUNT(*) AS n FROM ER_PRS_F WHERE DPN_QLF NOT IN (71,72) AND CPL_MAJ_TOP <> 2`,
+  piege:{sql:`SELECT COUNT(*) AS n FROM ER_PRS_F`,
+         dit:`C'est le brut. Les lignes annulées et les majorations sont encore dedans.`},
+  aide:`<code>WHERE DPN_QLF NOT IN (71,72) AND CPL_MAJ_TOP &lt;&gt; 2</code>`},
+
+ {t:"Les natures de prestation",
+  q:`Donnez les <b>trois</b> natures de prestation (<code>PRS_NAT_REF</code>) les plus fréquentes,
+     avec leur nombre de lignes, de la plus fréquente à la moins fréquente.
+     Nommez les colonnes <code>PRS_NAT_REF</code> et <code>n</code>.`,
+  lecon:`<code>PRS_NAT_REF</code> est en norme PS5 : 1111 consultation cotée C, 1110 consultation de
+         médecine générale, 1211 visite, 3111 acte infirmier, 3122 kinésithérapie, 3313 pharmacie
+         à 65 %. Le référentiel réel est <code>IR_NAT_V</code>.`,
+  ref:`SELECT PRS_NAT_REF, COUNT(*) AS n FROM ER_PRS_F GROUP BY PRS_NAT_REF ORDER BY n DESC, PRS_NAT_REF LIMIT 3`,
+  ordonne:true,
+  aide:`<code>GROUP BY PRS_NAT_REF ORDER BY n DESC LIMIT 3</code>`},
+
+ {t:"La jointure qui explose",
+  q:`Joignez <code>ER_PRS_F</code> et <code>ER_PHA_F</code> et comptez les lignes obtenues.
+     Le bon résultat est le nombre de lignes de <code>ER_PHA_F</code> : chaque délivrance doit
+     retrouver <b>une seule</b> ligne de prestation.`,
+  lecon:`Les tables affinées se joignent à la table pivot par les <b>clés de flux</b>, pas par le
+         bénéficiaire : <code>FLX_DIS_DTD</code>, <code>FLX_TRT_DTD</code>, <code>FLX_EMT_TYP</code>,
+         <code>FLX_EMT_NUM</code>, <code>FLX_EMT_ORD</code>, <code>ORG_CLE_NUM</code>,
+         <code>DCT_ORD_NUM</code>, <code>PRS_ORD_NUM</code>. Joindre sur le seul pseudo-NIR
+         multiplie les lignes : c'est le produit cartésien.`,
+  ref:`SELECT COUNT(*) AS n FROM ER_PHA_F a JOIN ER_PRS_F b
+        ON a.FLX_DIS_DTD=b.FLX_DIS_DTD AND a.FLX_TRT_DTD=b.FLX_TRT_DTD
+       AND a.FLX_EMT_TYP=b.FLX_EMT_TYP AND a.FLX_EMT_NUM=b.FLX_EMT_NUM
+       AND a.FLX_EMT_ORD=b.FLX_EMT_ORD AND a.ORG_CLE_NUM=b.ORG_CLE_NUM
+       AND a.DCT_ORD_NUM=b.DCT_ORD_NUM AND a.PRS_ORD_NUM=b.PRS_ORD_NUM`,
+  piege:{sql:`SELECT COUNT(*) AS n FROM ER_PHA_F a JOIN ER_PRS_F b ON a.BEN_NIR_PSA=b.BEN_NIR_PSA`,
+         dit:`Vous avez joint sur le <b>bénéficiaire</b>. Chaque délivrance retrouve alors
+              <i>toutes</i> les prestations du patient : c'est le produit cartésien, et il gonfle
+              silencieusement tous les chiffres qui en descendent.`},
+  aide:`Huit colonnes dans le <code>ON</code>. Commencez par <code>FLX_DIS_DTD</code> et
+        <code>PRS_ORD_NUM</code>, puis ajoutez les autres jusqu'à ce que le compte tombe juste.`},
+
+ {t:"Les séjours qui comptent",
+  q:`Combien de séjours de <code>T_MCOaaB</code> restent après avoir écarté les erreurs de
+     groupage (<code>GRG_GHM</code> commençant par 90) ?`,
+  lecon:`Un GHM en « 90… » n'est pas un séjour : c'est un groupage qui a échoué. Et
+         <code>GRG_GHM</code> n'est pas <code>GRG_GHS_NUM</code>, qui est le tarif.`,
+  ref:`SELECT COUNT(*) AS n FROM T_MCOaaB WHERE GRG_GHM NOT LIKE '90%'`,
+  aide:`<code>WHERE GRG_GHM NOT LIKE '90%'</code>`},
+
+ {t:"Les décès du PMSI",
+  q:`Combien de séjours se terminent par un décès ? Nommez la colonne <code>n</code>.`,
+  lecon:`<code>SOR_MOD = 9</code> est le décès ; <code>8</code> est le transfert. L'inversion des
+         deux est l'erreur la plus répandue sur le PMSI. Et le PMSI ne voit que les décès
+         survenus <b>à l'hôpital</b> : pour les autres il faut le Cépidc.`,
+  ref:`SELECT COUNT(*) AS n FROM T_MCOaaB WHERE SOR_MOD = 9`,
+  piege:{sql:`SELECT COUNT(*) AS n FROM T_MCOaaB WHERE SOR_MOD = 8`,
+         dit:`<code>SOR_MOD = 8</code> est le <b>transfert</b>, pas le décès. C'est l'erreur
+              classique, et elle fait disparaître des morts en les comptant deux fois ailleurs.`},
+  aide:`Décès = 9.`},
+
+ {t:"L'année de naissance manquante",
+  q:`Quel est l'âge moyen des bénéficiaires au 31 décembre 2024, en excluant les années de
+     naissance manquantes ? Arrondissez à l'entier et nommez la colonne <code>age</code>.`,
+  lecon:`Le SNDS ne laisse pas de cases vides : l'absence d'information se code
+         <code>1600</code> pour une année, <code>1600-01-01</code> pour une date,
+         <code>160001</code> pour une année-mois. Une moyenne non filtrée vaut quelques siècles.`,
+  ref:`SELECT CAST(ROUND(AVG(2024 - BEN_NAI_ANN)) AS INTEGER) AS age FROM IR_BEN_R WHERE BEN_NAI_ANN <> 1600`,
+  aide:`<code>WHERE BEN_NAI_ANN &lt;&gt; 1600</code>`},
+
+ {t:"Compter des patients",
+  q:`Combien de <b>personnes différentes</b> ont été hospitalisées en MCO, hors erreurs de groupage ?`,
+  lecon:`Le dernier piège, et le plus courant : compter des lignes au lieu de compter des gens.
+         Un patient qui revient six fois pèse six fois dans un <code>COUNT(*)</code>.`,
+  ref:`SELECT COUNT(DISTINCT BEN_NIR_PSA) AS n FROM T_MCOaaB WHERE GRG_GHM NOT LIKE '90%'`,
+  piege:{sql:`SELECT COUNT(*) AS n FROM T_MCOaaB WHERE GRG_GHM NOT LIKE '90%'`,
+         dit:`Vous avez compté des <b>séjours</b>. La question portait sur des personnes.`},
+  aide:`<code>COUNT(DISTINCT BEN_NIR_PSA)</code>.`}
+];
+
+function normalise(res){
+  if(!res||!res.length)return {cols:[],rows:[]};
+  return {cols:res[0].columns.map(c=>c.toUpperCase()),
+          rows:res[0].values.map(r=>r.map(v=>v===null?"":String(v)))};
+}
+function memeResultat(a,b,ordonne){
+  if(a.rows.length!==b.rows.length)return false;
+  if(a.cols.length!==b.cols.length)return false;
+  const f=x=>x.rows.map(r=>r.join("\u001f"));
+  const A=f(a),B=f(b);
+  if(ordonne)return A.every((x,i)=>x===B[i]);
+  return A.slice().sort().join("|")===B.slice().sort().join("|");
+}
+function exos(){
+  el("exlist").innerHTML=EXOS.map((x,i)=>
+    `<button data-i="${i}" class="${FAIT[i]?"done":""}${i===EX?" cur":""}">${i+1}. ${x.t}</button>`).join("");
+  el("exlist").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    EX=+b.dataset.i;exos();enonce();};
+}
+/* Un exercice ne vaut que si la bonne requete et le piege ne donnent pas le MEME
+   resultat sur les donnees chargees. Sur un dossier maigre, « compter les pseudo-NIR »
+   et « compter les couples » tombent juste tous les deux : le valider apprendrait le
+   contraire de la lecon. On le dit, plutot que de faire semblant. */
+function degenere(x){
+  if(!x.piege)return false;
+  try{return memeResultat(normalise(DB.exec(x.ref)),normalise(DB.exec(x.piege.sql)),x.ordonne);}
+  catch(e){return false;}
+}
+function enonce(){
+  const x=EXOS[EX],deg=degenere(x);
+  el("enonce").innerHTML=`<p class="lead">${x.q}</p>
+    <div class="fb info"><b>Ce que ça apprend</b><div>${x.lecon}</div></div>`+
+    (deg?`<div class="fb ko"><b>Sans objet sur ce dossier</b><div>Ici, la requête fausse donne la
+      même réponse que la bonne : le piège ne se voit pas. Chargez un dossier d'une ville plus
+      grande, ou plus ancienne, pour que l'exercice ait un sens.</div></div>`:"");
+  el("fb").innerHTML="";
+}
+function verifier(){
+  const x=EXOS[EX],sql=el("sql").value.trim();
+  if(!sql){fb("ko","Rien à vérifier","Écrivez d'abord votre requête.");return;}
+  let mine;
+  try{mine=lancer(sql);}
+  catch(e){table(null);fb("ko","SQLite refuse la requête",erreurFr(e.message));return;}
+  table(mine.res);
+  let B;
+  try{B=normalise(DB.exec(x.ref));}
+  catch(e){fb("info","Cet exercice ne tient pas sur ce dossier",
+    `La requête de référence ne s'exécute pas ici : ${erreurFr(e.message)}<br><br>
+     Votre requête, elle, a bien tourné — passez à l'exercice suivant.`);return;}
+  const A=normalise(mine.res);
+  if(degenere(x)){
+    fb("info","Sans objet sur ce dossier",
+      `Sur ces données, la requête fausse donne le même résultat que la bonne : valider ne
+       prouverait rien. Chargez la ville entière plutôt que le dossier d'une personne.`);return;
+  }
+  if(memeResultat(A,B,x.ordonne)){
+    FAIT[EX]=1;exos();
+    fb("ok","C'est la bonne réponse",
+      x.lecon+`<br><br>Exercice ${EX+1} validé — ${Object.keys(FAIT).length} sur ${EXOS.length}.`);
+    return;
+  }
+  // diagnostic : le piège connu, puis l'écart de volume, puis la forme
+  if(x.piege){
+    try{const P=normalise(DB.exec(x.piege.sql));
+      if(memeResultat(A,P,x.ordonne)){fb("ko","Presque — et c'est l'erreur attendue",x.piege.dit);return;}}
+    catch(e){}
+  }
+  if(A.rows.length===0){
+    fb("ko","Votre requête ne renvoie rien",
+      `Zéro ligne, ce n'est pas zéro cas : c'est souvent un filtre de trop, ou une valeur écrite
+       en texte quand la colonne est numérique.`);return;
+  }
+  if(A.rows.length===1&&B.rows.length===1&&A.cols.length===1&&B.cols.length===1){
+    const a=Number(A.rows[0][0]),b=Number(B.rows[0][0]);
+    if(isFinite(a)&&isFinite(b)&&b>0){
+      const r=a/b;
+      if(r>1.8)fb("ko","Beaucoup trop de lignes",
+        `Vous obtenez <b>${a}</b> au lieu de <b>${b}</b>, soit ${r.toFixed(1)} fois trop.
+         Un facteur pareil vient presque toujours d'une jointure incomplète : chaque ligne de
+         gauche retrouve plusieurs lignes de droite. C'est le produit cartésien.`);
+      else if(a>b)fb("ko","Un peu trop",
+        `<b>${a}</b> au lieu de <b>${b}</b> : ${a-b} ligne${a-b>1?"s":""} de trop.
+         Il manque un filtre, ou vous comptez des lignes là où la question demande des personnes.`);
+      else fb("ko","Pas assez",
+        `<b>${a}</b> au lieu de <b>${b}</b> : vous avez écarté ${b-a} ligne${b-a>1?"s":""} de trop.`);
+      return;
+    }
+  }
+  if(A.cols.length!==B.cols.length){
+    fb("ko","Pas le bon nombre de colonnes",
+      `Attendu ${B.cols.length} colonne${B.cols.length>1?"s":""} (${B.cols.join(", ")}),
+       reçu ${A.cols.length}.`);return;
+  }
+  fb("ko","Ce n'est pas le résultat attendu",
+    `${A.rows.length} ligne${A.rows.length>1?"s":""} contre ${B.rows.length} attendue${B.rows.length>1?"s":""}.
+     Le bouton « voir la solution » donne la requête de référence — mais essayez l'indice d'abord :
+     ${x.aide}`);
+}
+function solution(){
+  const x=EXOS[EX];
+  ecrire(x.ref.replace(/\s+/g," ").replace(/ (FROM|WHERE|GROUP BY|ORDER BY|LIMIT|JOIN|ON|AND) /g,"\n$1 ")+";");
+  fb("info","Requête de référence",
+    `Exécutez-la et comparez-la à la vôtre. ${x.aide}<br><br>Un exercice résolu en lisant la solution
+     ne compte pas comme validé : revenez-y plus tard.`);
+}
+
+/* ---------- chargement ---------- */
+async function charger(code){
+  let P;
+  try{P=await decode(code);}
+  catch(e){el("imperr").innerHTML=`<div class="fb ko"><b>Dossier illisible</b><div>${esc(e.message)}</div></div>`;return;}
+  const {db,tables}=creer(P);
+  if(DB)DB.close();
+  DB=db;
+  el("imperr").innerHTML="";
+  const n=Object.values(tables).reduce((a,r)=>a+r.length,0);
+  el("impmeta").textContent=(P.v===2?"ville entière":"dossier d'un patient")+
+    ` · au ${P.meta.date} · ${P.meta.pop} assurés · ${n.toLocaleString("fr-FR")} lignes chargées`;
+  if(P.v!==2)el("imperr").innerHTML=`<div class="fb info"><b>Extrait d'une seule personne</b><div>
+    Ce code est le dossier du Patient Zéro : les agrégats y seront minuscules. Pour les exercices,
+    utilisez le bouton <b>« exporter la ville »</b> de SiNDS City, qui emporte toutes les tables.</div></div>`;
+  schema(tables);
+  el("work").hidden=false;
+  FAIT={};EX=0;exos();enonce();
+  ecrire("SELECT *\nFROM IR_BEN_R\nLIMIT 20;");
+  executer();
+}
+
+initSqlJs({}).then(S=>{
+  SQL=S;
+  el("boot").hidden=true;el("app").hidden=false;
+  el("go").onclick=()=>charger(el("code").value);
+  el("demo").onclick=()=>{el("code").value=DEMO;charger(DEMO);};
+  el("run").onclick=executer;
+  el("check").onclick=verifier;
+  el("sol").onclick=solution;
+  el("sql").addEventListener("keydown",e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();executer();}});
+  if(!DEMO)el("demo").disabled=true;
+}).catch(e=>{
+  el("boot").innerHTML="Le moteur SQL n'a pas pu démarrer : "+esc(e.message);
+});
+</script>
+<script id="demo-dossier" type="text/plain">DOSSIER_DEMO</script>
+<script>
+(function(){const n=document.getElementById("demo-dossier");
+ const v=(n&&n.textContent||"").trim();
+ if(v&&v!=="DOSSIER_"+"DEMO"){DEMO=v;const b=document.getElementById("demo");if(b)b.disabled=false;}})();
+</script>
+</body></html>

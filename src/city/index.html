@@ -406,21 +406,33 @@ function log(t,c){
 /* ====================== CLÉS DE FLUX ====================== */
 function flux(){
   G.flx.ord++;
+  // Les huit colonnes qui joignent la table pivot a ses tables affinees.
   return {FLX_DIS_DTD:FD(ADD(G.date,15+R(165))),FLX_TRT_DTD:FD(ADD(G.date,10+R(120))),
+          FLX_EMT_TYP:[1,2,3][R(3)],FLX_EMT_NUM:String(10+R(80)),FLX_EMT_ORD:1+R(4),
           ORG_CLE_NUM:"01"+String(100+R(99)),DCT_ORD_NUM:1000+R(8999),PRS_ORD_NUM:G.flx.ord};
 }
 
 /* ====================== HABITANTS ====================== */
 class P{
-  constructor(x,y,baby,isHero,nm){
-    this.id=HEX(8);this.rng=Math.random()<.04?2:1;this.nm=nm||"";this.hero=!!isHero;
+  /* parent : l'ouvrant droit. Un ayant droit (enfant, conjoint sans activite) PARTAGE le
+     pseudo-NIR de son ouvrant droit et ne s'en distingue que par BEN_RNG_GEM. C'est pour
+     cela que la cle d'un beneficiaire est le couple, et pas le seul BEN_NIR_PSA. */
+  constructor(x,y,baby,isHero,nm,parent){
+    if(parent){
+      this.id=parent.id;
+      this.rng=1+T("IR_BEN_R").filter(r=>r.BEN_NIR_PSA===parent.id).length;
+    }else{
+      this.id=HEX(8);this.rng=1;
+    }
+    this.nm=nm||"";this.hero=!!isHero;
     this.x=x;this.y=y;this.sex=Math.random()>.5?1:2;
     this.age=baby?0:(Math.random()<.2?R(18):(Math.random()<.25?65+R(30):18+R(47)));
     this.nai=G.date.getFullYear()-this.age;
     if(!baby&&Math.random()<.03)this.nai=1600;
     this.cdi=Math.random()<.04?"99":(Math.random()<.03?"03":"00");
     this.cmu=(G.pol.c2s&&Math.random()<.14)?1:0;
-    this.dpt=DPTS[R(DPTS.length)];this.com=String(R(900)+100);
+    if(parent){this.dpt=parent.dpt;this.com=parent.com;}
+    else{this.dpt=DPTS[R(DPTS.length)];this.com=String(R(900)+100);}
     this.sp=this.age<18?1.4:(this.age>65?.55:.95);
     this.hair=this.age>65?"#d2d6e0":["#2a2118","#5b3a1e","#8a6b45","#c9b08a","#9aa3cc"][R(5)];
     this.shirt=isHero?"#f7b733":(this.age<18?"#5aa9e6":(this.age>65?"#aab2c8":`hsl(${R(360)},58%,62%)`));
@@ -438,9 +450,10 @@ class P{
       PRS_NAT_REF:nat,PFS_SPE_COD:spe,BSE_REM_MNT:mnt.toFixed(2),BSE_REM_BSE:bse.toFixed(2),
       DPN_QLF:Math.random()<.08?71:0,CPL_MAJ_TOP:Math.random()<.12?2:0};
     T("ER_PRS_F").push(row);
+    // La table affinee porte la cle de flux ENTIERE, comme dans le SNDS : c'est elle,
+    // et non le beneficiaire, qui joint la ligne a sa prestation.
     if(affinee)T(affinee).push({BEN_NIR_PSA:this.id,BEN_RNG_GEM:this.rng,EXE_SOI_DTD:FD(G.date),
-      FLX_DIS_DTD:f.FLX_DIS_DTD,FLX_TRT_DTD:f.FLX_TRT_DTD,ORG_CLE_NUM:f.ORG_CLE_NUM,
-      DCT_ORD_NUM:f.DCT_ORD_NUM,PRS_ORD_NUM:f.PRS_ORD_NUM,...extra});
+      ...f,...extra});
     G.remb+=mnt;G.budget-=mnt;
   }
   infect(c){if(!this.inf&&!this.vac){this.inf=true;this.it=460;this.vir=c;emo(this.x,this.y,"🦠");}}
@@ -466,7 +479,11 @@ class P{
     const q=Math.random(),s=this.inf?.3:0;
     if(this.smr>0&&has("SMR")){this.want("SMR");return;}
     if(this.had>0&&has("HAD")){this.want("HAD");return;}
-    if(q<.13+s){this.want("HOP");return;}
+    /* L'hospitalisation est un evenement rare, et elle depend de l'age : a 13 % des
+       arbitrages, la ville produisait deux sejours par habitant et par an, et mettait
+       87 % de sa population en ALD. Tirage separe, pour ne pas decaler l'echelle ci-dessous. */
+    const hosp=(this.age>75?.015:this.age>60?.008:.004)+(this.inf?.03:0);
+    if(Math.random()<hosp){this.want("HOP");return;}
     if(q<.33+s){if(!this.want("DOC","HOP"))this.wander();return;}
     if(q<.39){this.want("LAB");return;}
     if(q<.44&&!this.vac){this.want("VAC");return;}
@@ -542,7 +559,8 @@ class P{
   sejour(mat,forced){
     let dp="Z000",ghm="28Z19Z",sor=8,nbj=1+R(9);
     if(mat){dp="Z370";ghm="14Z08Z";emo(this.x,this.y,"👶");
-      setTimeout(()=>{if(G.running)G.people.push(new P(this.x,this.y+20,true));},700);}
+      // le nouveau-ne est rattache au NIR de sa mere : meme BEN_NIR_PSA, rang suivant
+      setTimeout(()=>{if(G.running)G.people.push(new P(this.x,this.y+20,true,false,"",this));},700);}
     else{
       emo(this.x,this.y,"🏥");
       if(this.inf&&this.vir){dp=this.vir;ghm="04M05"+(1+R(4));}
@@ -936,7 +954,11 @@ function loop(){
         if(Math.random()<mortalite(p.age)/365*MORT_X)p.go(cim);
       });
       if(G.people.length<G.target&&Math.random()<.7){
-        G.people.push(new P(330+R(140),280+R(60)));
+        /* Un emmenagement sur cinq est un ayant droit rattache a un adulte deja la :
+           sans eux, BEN_RNG_GEM vaudrait 1 partout et la cle composee ne servirait a rien. */
+        const adu=G.people.filter(p=>p.st!=="DEAD"&&p.age>=25&&p.age<60&&p.rng===1);
+        const par=(adu.length&&Math.random()<.2)?adu[R(adu.length)]:null;
+        G.people.push(new P(330+R(140),280+R(60),false,false,"",par));
         if(G.people.length===G.target)log("La population est revenue à l'équilibre","#8f96c0");
       }
       const pop=G.people.length;
@@ -1196,6 +1218,11 @@ function jours(){
 /* Taux de mortalite de la ville, affiche a cote du taux reel. La simulation multiplie la
    mortalite par MORT_X pour qu'une partie de quelques minutes produise assez de deces :
    le panneau le dit, plutot que de laisser croire a une population realiste. */
+function parAn(n){
+  const an=(G.date-new Date(2015,0,1))/864e5/365.25;
+  if(an<=.1||!G.people.length)return "0";
+  return (n/an/G.people.length).toFixed(2).replace(".",",");
+}
 function tauxDc(){
   const an=(G.date-new Date(2015,0,1))/864e5/365.25;
   if(an<=0.1||!G.people.length)return 0;
@@ -1220,7 +1247,12 @@ function analyse(){
    ["Journées d'hospitalisation","somme des SEJ_NBJ et des durées HAD",jours()[0],
     "après fusion des intervalles qui se recouvrent",jours()[1]],
    ["Mortalité annuelle","observée dans la ville",Math.round(tauxDc()*1000)/10+" %",
-    "France entière, toutes causes, 2023","0,9 %"]
+    "France entière, toutes causes, 2023","0,9 %"],
+   ["Séjours MCO par habitant et par an","observés dans la ville",parAn(T("T_MCOaaB").length),
+    "France entière","0,17"],
+   ["Part de la population en ALD","observée dans la ville",
+    Math.round(new Set(T("IR_IMB_R").map(r=>r.BEN_NIR_PSA)).size/Math.max(1,G.people.length)*100)+" %",
+    "France entière","18 %"]
   ];
   document.getElementById("anal").innerHTML=
    `<thead><tr><th>Indicateur</th><th>Requête naïve</th><th>Brut</th><th>Filtres recommandés</th><th>Filtré</th><th>Écart</th></tr></thead><tbody>`+
@@ -1380,6 +1412,32 @@ function pickPZ(){
   vol.forEach((v,k)=>{const sc=(cov.get(k)||0)*1000+v;if(sc>bv){bv=sc;best=k;}});
   return best;
 }
+/* Export « ville » pour La Console SNDS. Le dossier du Patient Zero est un extrait d'une
+   personne : on ne peut pas y apprendre a ecrire un GROUP BY. Celui-ci emporte toutes les
+   tables, plafonnees, et il est compresse (gzip) parce que le code se transmet par
+   copier-coller. Format SNDS2 ; le Grimoire, lui, continue de lire le SNDS1. */
+const PLAFONDS={IR_BEN_R:400,ER_PRS_F:900,ER_PHA_F:400,ER_BIO_F:250,ER_CAM_F:250,
+  T_MCOaaB:400,T_MCOaaD:600,T_SSRaaB:300,T_HADaaB:150,T_HADaaC:150,IR_IMB_R:300,KI_CCI_R:200};
+async function exportVille(){
+  const tables={};
+  Object.keys(PLAFONDS).forEach(t=>{tables[t]=T(t).slice(-PLAFONDS[t]);});
+  const P={v:2,meta:{date:FD(G.date),pop:G.people.length,remb:Math.round(G.remb),
+    build:G.build.map(b=>b.t),pol:Object.assign({},G.pol)},tables};
+  const txt=JSON.stringify(P);
+  const octets=new TextEncoder().encode(txt);
+  let b64;
+  if(typeof CompressionStream==="function"){
+    const cs=new CompressionStream("gzip");
+    const w=cs.writable.getWriter();w.write(octets);w.close();
+    const buf=new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    let bin="";for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode(...buf.subarray(i,i+8192));
+    b64="SNDS2:"+btoa(bin);
+  }else{
+    b64="SNDS2P:"+btoa(unescape(encodeURIComponent(txt)));   // sans compression
+  }
+  return {code:b64,lignes:Object.values(tables).reduce((a,r)=>a+r.length,0),
+          brut:octets.length,compresse:b64.length};
+}
 function dossier(){
   const bd=document.getElementById("sheet-bd");
   document.querySelector("#sheet h2").textContent="📤 SORTIE DE RÉSULTATS";
@@ -1391,8 +1449,11 @@ function dossier(){
     document.getElementById("sheet").hidden=false;return;
   }
   const cap=(a,n)=>a.slice(-n);
-  const mine=t=>T(t).filter(r=>r.BEN_NIR_PSA===id);
   const ben=T("IR_BEN_R").find(r=>r.BEN_NIR_PSA===id&&r.BEN_RNG_GEM===1)||T("IR_BEN_R").find(r=>r.BEN_NIR_PSA===id);
+  /* On filtre sur le COUPLE : avec le seul pseudo-NIR, l'extrait du parent emporterait
+     les soins de ses enfants. C'est precisement l'erreur que le jeu enseigne a eviter. */
+  const mine=t=>T(t).filter(r=>r.BEN_NIR_PSA===id&&
+    (r.BEN_RNG_GEM===undefined||r.BEN_RNG_GEM===ben.BEN_RNG_GEM));
   const mco=mine("T_MCOaaB"),rsa=new Set(mco.map(m=>m.RSA_NUM));
   const others=T("IR_BEN_R").filter(r=>!(r.BEN_NIR_PSA===ben.BEN_NIR_PSA&&r.BEN_RNG_GEM===ben.BEN_RNG_GEM));
   const twins=others.filter(r=>r.BEN_NIR_PSA===ben.BEN_NIR_PSA);
@@ -1421,11 +1482,11 @@ function dossier(){
     meta:{date:FD(G.date),pop:G.people.length,remb:Math.round(G.remb),acces:G.access,
           build:G.build.map(b=>b.t),pol:Object.assign({},G.pol)},
     pz:{ben,
-      prs:cap(mine("ER_PRS_F"),18),pha:cap(mine("ER_PHA_F"),8),bio:cap(mine("ER_BIO_F"),6),
-      cam:cap(mine("ER_CAM_F"),5),mco:cap(mco,8),
-      mcod:T("T_MCOaaD").filter(d=>rsa.has(d.RSA_NUM)).slice(-10),
-      ssr:cap(mine("T_SSRaaB"),10),had:cap(mine("T_HADaaB"),6),
-      hadc:T("T_HADaaC").filter(c=>mine("T_HADaaB").some(h=>h.RHAD_NUM===c.RHAD_NUM)).slice(-6),
+      prs:cap(mine("ER_PRS_F"),90),pha:cap(mine("ER_PHA_F"),40),bio:cap(mine("ER_BIO_F"),25),
+      cam:cap(mine("ER_CAM_F"),25),mco:cap(mco,20),
+      mcod:T("T_MCOaaD").filter(d=>rsa.has(d.RSA_NUM)).slice(-40),
+      ssr:cap(mine("T_SSRaaB"),30),had:cap(mine("T_HADaaB"),15),
+      hadc:T("T_HADaaC").filter(c=>mine("T_HADaaB").some(h=>h.RHAD_NUM===c.RHAD_NUM)).slice(-15),
       imb:mine("IR_IMB_R"),dcd:T("KI_CCI_R").filter(r=>r.BEN_NIR_ANO===id)},
     pool,
     agg:{ben:[new Set(T("IR_BEN_R").map(b=>b.BEN_NIR_PSA)).size,
@@ -1451,12 +1512,35 @@ function dossier(){
     <div class="fb info" style="margin-top:12px"><b>À COLLER DANS LE GRIMOIRE TABULAIRE</b>
       <div>Copiez ce code, ouvrez <b>Le Grimoire Tabulaire</b>, et entrez dans <b>Le Cabinet d'Analyse</b>. Le donjon posera ses épreuves sur <b>ces données-là</b> : plus de patient fictif, c'est le vôtre.</div></div>
   </div>`;
+  const bv=document.createElement("div");
+  bv.className="fb info";bv.style.marginTop="12px";
+  bv.innerHTML=`<b>ET POUR ÉCRIRE DU SQL</b><div>Ce dossier décrit <b>une</b> personne : on n'y
+    apprend pas à écrire un <code>GROUP BY</code>. Pour <b>La Console SNDS</b>, exportez la ville
+    entière — toutes les tables, tous les habitants.</div>
+    <button class="btn sm" id="b-ville" style="margin-top:9px">⬇ EXPORTER LA VILLE</button>
+    <div id="villeout"></div>`;
+  bd.appendChild(bv);
   const ta=document.createElement("textarea");ta.className="csv";ta.id="csvout";ta.readOnly=true;
   ta.value=code;ta.style.minHeight="120px";
   bd.appendChild(ta);
   document.getElementById("b-csv").hidden=false;
   document.getElementById("b-csv").textContent="⎘ COPIER LE DOSSIER";
   document.getElementById("sheet").hidden=false;
+  const bvb=document.getElementById("b-ville");
+  if(bvb)bvb.onclick=async()=>{
+    bvb.disabled=true;bvb.textContent="…";
+    const v=await exportVille();
+    document.getElementById("villeout").innerHTML=
+      `<div style="margin-top:9px;font-size:13px">${v.lignes.toLocaleString("fr-FR")} lignes ·
+       ${Math.round(v.brut/1024)} ko compressés en ${Math.round(v.compresse/1024)} ko ·
+       à coller dans <b>La Console SNDS</b></div>`;
+    const t2=document.createElement("textarea");
+    t2.className="csv";t2.readOnly=true;t2.value=v.code;t2.style.minHeight="90px";
+    document.getElementById("villeout").appendChild(t2);
+    t2.focus();t2.select();
+    bvb.textContent="✓ EXPORTÉ — SÉLECTIONNÉ, ⌘C";
+    log("📤 Ville exportée pour La Console — "+v.lignes+" lignes","#3ad8d2");
+  };
   log("📤 Dossier Patient Zéro exporté — "+ben.BEN_NIR_PSA,"#f7b733");
   return code;
 }

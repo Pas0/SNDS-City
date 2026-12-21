@@ -1,6 +1,6 @@
 {
   "name": "snds-city",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Jeux pedagogiques sur le Systeme national des donnees de sante",
   "scripts": {
@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "playwright": "^1.49.1"
+  },
+  "dependencies": {
+    "sql.js": "^1.17.0"
   }
 }

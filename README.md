@@ -73,6 +73,12 @@ make fiche      # construit dist/ et l'aide-memoire imprimable
 make serve      # http://localhost:8000/dist/  -> commencez par « Parcours de formation »
 ```
 
+`dist/sql.html` — **La Console SNDS** — charge un vrai moteur SQLite (sql.js, compile en asm.js :
+aucun reseau, aucun serveur) avec les donnees d'une partie, et pose huit exercices gradues. Dans
+SiNDS City, le panneau de sortie a deux boutons : le **dossier du Patient Zero** (format `SNDS1:`,
+ce que lit Le Grimoire) et **exporter la ville** (format `SNDS2:`, gzip + base64, ~35 ko pour
+1 500 lignes), qui est ce qu'il faut coller dans la console.
+
 `dist/parcours.html` est un conducteur de seance de vingt minutes, minute, avec ce qu'il faut
 dire a chaque etape et les pieges a faire tomber. `dist/fiche.html` est l'aide-memoire imprimable
 des 72 variables, **genere depuis le contenu du jeu** : on ne le modifie pas a la main.

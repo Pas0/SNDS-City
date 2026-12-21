@@ -47,15 +47,21 @@ async function watch(page, label, sink) {
   const ferme = async pg => pg.evaluate(() => {
     const sh = document.getElementById("sheet"); if (sh) sh.hidden = true; });
   await ferme(city);
-  await city.evaluate(() => ["cstart", "cfast", "cfast"]
-    .forEach(id => document.getElementById(id).click()));   // vitesse ×4
+  await city.evaluate(() => {
+    ["cstart", "cfast", "cfast"].forEach(id => document.getElementById(id).click()); // vitesse ×4
+    /* On construit toute la palette : la fixture sert aussi de ville de demonstration a
+       La Console, et un dossier sans SMR ni HAD ne permet d'y poser aucune question. */
+    G.budget = 9e7;
+    ["LAB", "SMR", "HAD", "IMG", "DEN", "VAC", "MAT"].forEach((t, i) => build(i + 4, t));
+    document.getElementById("sheet").hidden = true;
+  });
   ok(await city.evaluate(() => G.running === true), "simulation lancée");
 
   const t0 = Date.now();
   let n = 0;
-  while (Date.now() - t0 < 90000) {
+  while (Date.now() - t0 < 150000) {
     n = await city.evaluate(() => G.tables.ER_PRS_F.length);
-    if (n >= 90) break;
+    if (n >= 320) break;
     await wait(500);
   }
   console.log(`  ${n} prestations en ${((Date.now() - t0) / 1000).toFixed(1)} s`);

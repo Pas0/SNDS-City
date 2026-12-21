@@ -1,0 +1,21 @@
+{
+ "genere_le": "2026-12-21",
+ "date": "2019-12-24",
+ "pop": 70,
+ "tables": {
+  "IR_BEN_R": 75,
+  "ER_PRS_F": 404,
+  "ER_PHA_F": 129,
+  "ER_BIO_F": 35,
+  "ER_CAM_F": 23,
+  "T_MCOaaB": 280,
+  "T_MCOaaD": 270,
+  "T_SSRaaB": 146,
+  "T_HADaaB": 29,
+  "T_HADaaC": 29,
+  "IR_IMB_R": 37,
+  "KI_CCI_R": 5
+ },
+ "lignes": 1462,
+ "ko": 36
+}

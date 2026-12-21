@@ -53,6 +53,7 @@ Chaque étape porte sa durée, ce que fait le participant, et le point à faire 
 <div class="bar">
   <a class="k" href="city.html" target="_blank">① SiNDS City</a>
   <a href="grimoire.html" target="_blank">② Le Grimoire</a>
+  <a href="sql.html" target="_blank">③ La Console SQL</a>
   <a href="fiche.html" target="_blank">Aide-mémoire</a>
   <button id="go">▶ Démarrer le chrono</button>
   <button id="rz">Remettre à zéro</button>
@@ -163,6 +164,16 @@ Chaque étape porte sa durée, ce que fait le participant, et le point à faire 
    semaines de SMR, sous-séquences d'HAD, double compte AP-HP : chaque table a sa raison de gonfler.
    D'où le filtre avant le <code>COUNT</code>, toujours.</div>
 </div>
+
+<h3>Si le groupe écrit du SQL</h3>
+<p class="note"><b>La Console SNDS</b> charge un vrai moteur SQLite avec les données de la ville et
+pose huit exercices gradués : compter des bénéficiaires et non des pseudo-NIR, filtrer avant de
+compter, joindre une table affinée par ses huit colonnes de flux plutôt que par le bénéficiaire,
+écarter les GHM en 90, ne pas confondre <code>SOR_MOD</code> 8 et 9. La console ne dit pas
+« faux » : elle dit <i>combien</i> de lignes vous avez en trop et d'où elles viennent.
+Dans SiNDS City, le panneau de sortie a un second bouton, <b>exporter la ville</b> : c'est ce
+code-là qu'il faut coller dans la console, pas le dossier du Patient Zéro, qui ne décrit
+qu'une personne. Comptez vingt minutes de plus.</p>
 
 <h3>Si vous avez trois quarts d'heure</h3>
 <p class="note">Reprenez le parcours à l'identique, puis ajoutez : laissez les participants

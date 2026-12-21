@@ -29,21 +29,52 @@ def inline_art(html, base):
         out[k] = "data:image/png;base64," + base64.b64encode(raw).decode()
     return html[:m.start()] + "const ART = " + json.dumps(out) + ";\n" + html[m.end():], total
 
+def inline_vendor(html, root):
+    """Remplace <script src=".../vendor/X.js"></script> par le fichier, en clair.
+
+       Les pages doivent rester jouables depuis une cle USB, sans serveur : un
+       src= relatif casse des qu'on deplace le fichier, et fetch() est interdit
+       sur file://. On embarque donc la dependance dans le document."""
+    total = 0
+    def un(m):
+        nonlocal total
+        f = os.path.join(root, "vendor", m.group(1))
+        if not os.path.exists(f):
+            sys.exit(f"ERREUR  dependance absente : vendor/{m.group(1)}")
+        code = open(f, encoding="utf-8").read()
+        total += len(code)
+        # un </script> dans le code couperait la balise
+        return "<script>\n" + code.replace("</script>", "<\\/script>") + "\n</script>"
+    html = re.sub(r'<script src="(?:\.\./)*vendor/([\w.-]+)"></script>', un, html)
+    return html, total
+
+def inline_demo(html, root):
+    """Remplit le dossier de demonstration depuis la fixture des tests."""
+    # la ville entiere si elle existe, sinon le dossier d'une personne
+    f = os.path.join(root, "tests", "fixtures", "ville.txt")
+    if not os.path.exists(f):
+        f = os.path.join(root, "tests", "fixtures", "dossier.txt")
+    if "DOSSIER_DEMO" not in html or not os.path.exists(f):
+        return html, 0
+    code = open(f, encoding="utf-8").read().strip()
+    return html.replace("DOSSIER_DEMO", code), len(code)
+
 def check_js(html, nom):
-    """Le script de la page doit au moins parser."""
-    m = re.search(r"<script>(.*)</script>", html, re.S)
-    if not m:
+    """Chaque script inline de la page doit au moins parser."""
+    blocs = re.findall(r"<script>(.*?)</script>", html, re.S)
+    if not blocs:
         return
     if shutil.which("node") is None:
         print(f"  (node absent, syntaxe non vérifiée)")
         return
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
-        f.write(m.group(1)); tmp = f.name
-    r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
-    os.unlink(tmp)
-    if r.returncode:
-        sys.exit(f"ERREUR  {nom} : le script ne parse pas\n{r.stderr}")
-    print("  syntaxe JS   ok")
+    for i, bloc in enumerate(blocs):
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+            f.write(bloc); tmp = f.name
+        r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+        os.unlink(tmp)
+        if r.returncode:
+            sys.exit(f"ERREUR  {nom} : le script {i + 1} ne parse pas\n{r.stderr}")
+    print(f"  syntaxe JS   ok ({len(blocs)} bloc{'s' if len(blocs) > 1 else ''})")
 
 def main():
     os.makedirs(DIST, exist_ok=True)
@@ -62,6 +93,12 @@ def main():
         if distants:
             print("  ATTENTION  ressources distantes :", distants)
         check_js(html, jeu)
+        html, dem = inline_demo(html, ROOT)
+        if dem:
+            print(f"  dossier de démonstration  {dem // 1024} ko")
+        html, ven = inline_vendor(html, ROOT)
+        if ven:
+            print(f"  dépendances embarquées    {ven // 1024} ko")
         out = os.path.join(DIST, jeu + ".html")
         open(out, "w", encoding="utf-8").write(html)
         mo = os.path.getsize(out) / 1048576
@@ -74,9 +111,10 @@ def main():
         "parcours": ("Parcours de formation", "Vingt minutes, minutees. Commencez ici."),
         "city":     ("SiNDS City", "Batir une ville, la faire tourner, regarder les tables se remplir."),
         "grimoire": ("Le Grimoire Tabulaire", "Onze niveaux, un niveau secret, et le Cabinet d'Analyse."),
+        "sql":      ("La Console SNDS", "Un vrai moteur SQL sur les donnees de votre ville, et huit exercices."),
         "fiche":    ("Aide-memoire imprimable", "Toutes les variables et leurs pieges."),
     }
-    ORDRE = ["parcours", "city", "grimoire", "fiche"]
+    ORDRE = ["parcours", "city", "grimoire", "sql", "fiche"]
     pages = [f[:-5] for f in os.listdir(DIST) if f.endswith(".html") and f != "index.html"]
     pages.sort(key=lambda j: (ORDRE.index(j) if j in ORDRE else 99, j))
     def carte(j):
