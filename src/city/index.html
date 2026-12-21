@@ -464,7 +464,6 @@ class P{
   }
   pick(){
     const q=Math.random(),s=this.inf?.3:0;
-    if(q<.0012){const c=pickB("CIM");if(c)this.go(c);return;}
     if(this.smr>0&&has("SMR")){this.want("SMR");return;}
     if(this.had>0&&has("HAD")){this.want("HAD");return;}
     if(q<.13+s){this.want("HOP");return;}
@@ -549,7 +548,7 @@ class P{
       if(this.inf&&this.vir){dp=this.vir;ghm="04M05"+(1+R(4));}
       else if(forced){dp="S060";ghm="01M30"+(1+R(4));}
       else{dp="K350";ghm="06C10"+(1+R(4));}
-      if(Math.random()<.025){
+      if(Math.random()<.006){
         log("✝️ Décès à l'hôpital — SOR_MOD 9","#ef5f7b");
         T("T_MCOaaB").push({ETA_NUM:ETA,RSA_NUM:++G.flx.dis+9000,BEN_NIR_PSA:this.id,ENT_DAT:FD(G.date),
           GRG_GHM:ghm,DGN_PAL:dp,SOR_MOD:9,SEJ_NBJ:nbj,SEJ_TYP:"A",BDI_DEP:this.dpt.slice(1)});
@@ -912,13 +911,31 @@ function tickEvent(){
     log(e.l,"#f7b733");sfx("boss");
   }
 }
+/* Mortalite annuelle par age, de l'ordre des tables de mortalite francaises, multipliee
+   par MORT_X pour que la ville produise assez de deces en une partie. Le facteur est
+   affiche dans le panneau de l'analyste : une ville de jeu n'est pas une population reelle,
+   et un taux de mortalite calcule sur ces donnees n'aurait aucun sens. */
+const MORT_X=3;
+function mortalite(age){
+  if(age<15)return .0003;
+  if(age<50)return .0012;
+  if(age<65)return .006;
+  if(age<80)return .022;
+  return .085;
+}
 function loop(){
   if(!G.running)return;
   for(let s=0;s<G.speed;s++){
     if(G.frame%34===0){
       G.date=ADD(G.date,1);seasons();tickEvent();
       // emménagements : sans renouvellement la ville se vide et la simulation perd son sens
-      if(G.people.length<G.target&&Math.random()<.4){
+      // Mortalite : une fois par jour simule, selon l'age, et non a chaque deplacement.
+      const cim=pickB("CIM");
+      if(cim)G.people.forEach(p=>{
+        if(p.st==="DEAD"||p.tb===cim)return;
+        if(Math.random()<mortalite(p.age)/365*MORT_X)p.go(cim);
+      });
+      if(G.people.length<G.target&&Math.random()<.7){
         G.people.push(new P(330+R(140),280+R(60)));
         if(G.people.length===G.target)log("La population est revenue à l'équilibre","#8f96c0");
       }
@@ -939,7 +956,11 @@ function loop(){
       if(c.x>940||c.x<-240||c.y>740)Object.assign(c,car(c.c));
       G.people.forEach(p=>{if(p.st==="DEAD"||p.st==="BUSY"||p.st==="WAIT"||!p.vis)return;
         if(Math.abs(p.x-(c.x+c.w/2))<c.w/2+6&&Math.abs(p.y-(c.y+c.h/2))<c.h/2+8){
-          if(Math.random()<.3){log("🚗 Piéton tué — V03, DCD_LIE_COD 2","#ef5f7b");p.die(2,"V039");}
+          /* Un contact geometrique n'est pas un accident : les pietons traversent sans arret
+             et la collision etait, avant calibrage, la premiere cause de deces de la ville,
+             loin devant toutes les maladies reunies. */
+          if(Math.random()>=.08)return;
+          if(Math.random()<.004){log("🚗 Piéton tué — V03, DCD_LIE_COD 2","#ef5f7b");p.die(2,"V039");}
           else{log("🚗 Accident → SAMU","#f7b733");p.st="WAIT";
             setTimeout(()=>{if(p.st==="WAIT"){p.st="IDLE";const h=pickB("HOP");if(h)p.act(h,true);}},1500);}}});});
     const cim=pickB("CIM");
@@ -984,7 +1005,7 @@ const Q=[
   f:{t:"IR_BEN_R — le référentiel des bénéficiaires",h:"Chaque habitant est une ligne. On y trouve l'année de naissance, le sexe, le département et la commune de résidence, le top C2S, et l'année-mois du décès. <b>Pas de nom, pas d'adresse, pas de jour de naissance.</b> L'identifiant <code>BEN_NIR_PSA</code> ne suffit pas à désigner une personne : la vraie clé est le couple <code>(BEN_NIR_PSA, BEN_RNG_GEM)</code>, parce que deux jumeaux de même sexe partagent le même pseudo-NIR."}},
  {t:"Ouvrir la table pivot",g:"Générer 120 lignes dans ER_PRS_F",max:120,
   p:()=>T("ER_PRS_F").length,gain:80000,
-  f:{t:"ER_PRS_F — une ligne par prestation remboursée",h:"La table centrale du DCIR. <code>PRS_NAT_REF</code> dit de quelle prestation il s'agit (1111 = consultation de généraliste), <code>PFS_SPE_COD</code> la spécialité de l'exécutant, <code>BSE_REM_MNT</code> le montant remboursé et <code>BSE_REM_BSE</code> la base de remboursement. <b>Le SNDS ne voit que ce qui est remboursé</b> : une consultation payée sans feuille de soins n'existe pas ici."}},
+  f:{t:"ER_PRS_F — une ligne par prestation remboursée",h:"La table centrale du DCIR. <code>PRS_NAT_REF</code> dit de quelle prestation il s'agit (1111 = consultation cotée C, 1110 = consultation de médecine générale), <code>PFS_SPE_COD</code> la spécialité de l'exécutant, <code>BSE_REM_MNT</code> le montant remboursé et <code>BSE_REM_BSE</code> la base de remboursement. <b>Le SNDS ne voit que ce qui est remboursé</b> : une consultation payée sans feuille de soins n'existe pas ici."}},
  {t:"Brancher les tables affinées",g:"Construire une pharmacie et un labo, puis produire 25 lignes ER_PHA_F et 15 ER_BIO_F",max:40,
   p:()=>Math.min(25,T("ER_PHA_F").length)+Math.min(15,T("ER_BIO_F").length),gain:120000,
   f:{t:"Les tables affinées et les clés de flux",h:"Chaque famille d'actes a sa table de détail : <code>ER_PHA_F</code> pour les médicaments, <code>ER_BIO_F</code> pour la biologie, <code>ER_CAM_F</code> pour les actes CCAM. Elles se rattachent à <code>ER_PRS_F</code> par <b>huit clés de flux</b> — <code>FLX_DIS_DTD</code>, <code>FLX_TRT_DTD</code>, <code>ORG_CLE_NUM</code>, <code>DCT_ORD_NUM</code>, <code>PRS_ORD_NUM</code> et les trois autres. <b>Ouvrez le visionneur, copiez un <code>PRS_ORD_NUM</code> d'ER_PRS_F et cherchez-le dans ER_PHA_F : vous venez de faire la jointure.</b> Joindre sur le patient à la place produirait un produit cartésien."}},
@@ -1172,6 +1193,14 @@ function jours(){
   if(s!==null)u+=e-s;
   return [Math.round(naif),Math.round(u)];
 }
+/* Taux de mortalite de la ville, affiche a cote du taux reel. La simulation multiplie la
+   mortalite par MORT_X pour qu'une partie de quelques minutes produise assez de deces :
+   le panneau le dit, plutot que de laisser croire a une population realiste. */
+function tauxDc(){
+  const an=(G.date-new Date(2015,0,1))/864e5/365.25;
+  if(an<=0.1||!G.people.length)return 0;
+  return T("KI_CCI_R").length/an/G.people.length;
+}
 function analyse(){
   const B0=T("IR_BEN_R"),B1=filt("IR_BEN_R",B0);
   const P0=T("ER_PRS_F"),P1=filt("ER_PRS_F",P0);
@@ -1189,7 +1218,9 @@ function analyse(){
    ["ALD","COUNT(*) IR_IMB_R",I0.length,FILTRES.IR_IMB_R.d,I1.length],
    ["Décès","COUNT(*) KI_CCI_R",T("KI_CCI_R").length,"décès vus par le seul PMSI (SOR_MOD = 9)",M0.filter(m=>m.SOR_MOD===9).length],
    ["Journées d'hospitalisation","somme des SEJ_NBJ et des durées HAD",jours()[0],
-    "après fusion des intervalles qui se recouvrent",jours()[1]]
+    "après fusion des intervalles qui se recouvrent",jours()[1]],
+   ["Mortalité annuelle","observée dans la ville",Math.round(tauxDc()*1000)/10+" %",
+    "France entière, toutes causes, 2023","0,9 %"]
   ];
   document.getElementById("anal").innerHTML=
    `<thead><tr><th>Indicateur</th><th>Requête naïve</th><th>Brut</th><th>Filtres recommandés</th><th>Filtré</th><th>Écart</th></tr></thead><tbody>`+
@@ -1365,19 +1396,24 @@ function dossier(){
   const mco=mine("T_MCOaaB"),rsa=new Set(mco.map(m=>m.RSA_NUM));
   const others=T("IR_BEN_R").filter(r=>!(r.BEN_NIR_PSA===ben.BEN_NIR_PSA&&r.BEN_RNG_GEM===ben.BEN_RNG_GEM));
   const twins=others.filter(r=>r.BEN_NIR_PSA===ben.BEN_NIR_PSA);
-  // Le « qui est-ce ? » du Cabinet d'Analyse n'est une énigme que si AUCUN critère pris
-  // isolément ne suffit. On couvre donc chaque colonne par au moins un voisin qui la partage,
-  // puis on complète par les plus ressemblants.
+  /* Le « qui est-ce ? » du Cabinet n'est une énigme que si AUCUN critère pris isolément ne
+     suffit. On couvre donc chaque colonne par DEUX voisins au moins qui partagent la valeur du
+     Patient Zéro : un seul voisin ramènerait la table à deux lignes, et le critère suivant
+     finirait le travail. L'année de naissance se compare par tranche de dix ans, comme le filtre
+     proposé au joueur. Ce qui reste de place va aux voisins les plus ressemblants. */
   const SIM=["BEN_NAI_ANN","BEN_SEX_COD","BEN_CMU_TOP","BEN_RES_DPT","BEN_CDI_NIR","BEN_DCD_AME"];
+  const DEC=y=>Math.floor((+y||0)/10)*10;
+  const eq=(k,r)=>k==="BEN_NAI_ANN"?DEC(r[k])===DEC(ben[k]):String(r[k])===String(ben[k]);
+  const TAILLE=15;
   const reste=others.filter(r=>r.BEN_NIR_PSA!==ben.BEN_NIR_PSA);
   const pris=new Set(), proches=[];
+  const prendre=r=>{if(!pris.has(r)&&proches.length<TAILLE-twins.length){pris.add(r);proches.push(r);}};
   SIM.forEach(k=>{
-    const c=reste.filter(r=>!pris.has(r)&&String(r[k])===String(ben[k]));
-    if(c.length){const r=c[R(c.length)];pris.add(r);proches.push(r);}
+    const c=reste.filter(r=>!pris.has(r)&&eq(k,r));
+    for(let i=0;i<2&&c.length;i++)prendre(c.splice(R(c.length),1)[0]);
   });
-  reste.map(r=>[SIM.reduce((a,k)=>a+(String(r[k])===String(ben[k])?1:0),0),Math.random(),r])
-    .sort((a,b)=>b[0]-a[0]||a[1]-b[1])
-    .forEach(([,,r])=>{if(proches.length<11-twins.length&&!pris.has(r)){pris.add(r);proches.push(r);}});
+  reste.map(r=>[SIM.reduce((a,k)=>a+(eq(k,r)?1:0),0),Math.random(),r])
+    .sort((a,b)=>b[0]-a[0]||a[1]-b[1]).forEach(([,,r])=>prendre(r));
   const pool=twins.concat(proches);
   const A=t=>[T(t).length,filt(t,T(t)).length];
   const dp={};T("T_MCOaaB").forEach(m=>{dp[m.DGN_PAL]=(dp[m.DGN_PAL]||0)+1;});
@@ -1403,7 +1439,7 @@ function dossier(){
   const n=P.pz.prs.length+P.pz.mco.length+P.pz.ssr.length+P.pz.had.length+P.pz.imb.length;
   bd.innerHTML=`<div class="card" style="border-color:var(--amber)">
     <h3>📤 DOSSIER PATIENT ZÉRO — ${ben.BEN_NIR_PSA} / rang ${ben.BEN_RNG_GEM}</h3>
-    <p style="font-size:13.5px;margin:0 0 10px">Voici la seule chose qui sort légitimement d'un portail SNDS : <b>un résultat, pas la base</b>. Ce dossier contient le parcours d'un bénéficiaire de votre ville — ${n} lignes réparties sur ses tables — plus les agrégats de la ville et douze lignes du référentiel pour le reconnaître parmi la foule.</p>
+    <p style="font-size:13.5px;margin:0 0 10px">Voici la seule chose qui sort légitimement d'un portail SNDS : <b>un résultat, pas la base</b>. Ce dossier contient le parcours d'un bénéficiaire de votre ville — ${n} lignes réparties sur ses tables — plus les agrégats de la ville et ${P.pool.length+1} lignes du référentiel pour le reconnaître parmi la foule.</p>
     <div class="rowlab"><span>Ville au</span><span>${P.meta.date}</span></div>
     <div class="rowlab"><span>Population</span><span>${P.meta.pop}</span></div>
     <div class="rowlab"><span>Prestations</span><span>${P.pz.prs.length} (sur ${P.agg.prs[0]} dans la ville)</span></div>
@@ -1422,6 +1458,7 @@ function dossier(){
   document.getElementById("b-csv").textContent="⎘ COPIER LE DOSSIER";
   document.getElementById("sheet").hidden=false;
   log("📤 Dossier Patient Zéro exporté — "+ben.BEN_NIR_PSA,"#f7b733");
+  return code;
 }
 
 /* ====================== VISIONNEUR ====================== */
@@ -1523,7 +1560,7 @@ function wire(){
   $("#cstart").onclick=()=>{
     if(G.running){G.running=false;cancelAnimationFrame(RAF);$("#cstart").textContent="▶ REPRENDRE";sfx("click");return;}
     if(!G.people.length){
-      G.target=40;
+      G.target=70;
       for(let i=0;i<40;i++)G.people.push(new P(330+R(140),280+R(60)));
       G.cars.push(car("#ef5f7b"));G.cars.push(car("#3ad8d2"));G.cars.push(car("#f7b733"));
       log("Simulation lancée — 40 assurés","#55cf84");

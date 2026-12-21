@@ -1,9 +1,9 @@
 {
-  "genere_le": "2026-12-14",
+  "genere_le": "2026-12-21",
   "ville": {
-    "date": "2019-07-07",
-    "pop": 39,
-    "remb": 399542,
+    "date": "2019-05-11",
+    "pop": 70,
+    "remb": 161922,
     "acces": 100,
     "build": [
       "DOC",
@@ -19,28 +19,28 @@
     }
   },
   "patient": {
-    "BEN_NIR_PSA": "9E344334",
+    "BEN_NIR_PSA": "29DBE58B",
     "BEN_RNG_GEM": 1,
-    "BEN_NAI_ANN": 2016,
-    "BEN_SEX_COD": 2,
+    "BEN_NAI_ANN": 1962,
+    "BEN_SEX_COD": 1,
     "BEN_CMU_TOP": 0,
-    "BEN_RES_DPT": "095",
-    "BEN_RES_COM": "794",
+    "BEN_RES_DPT": "091",
+    "BEN_RES_COM": "821",
     "BEN_CDI_NIR": "00",
     "BEN_DCD_AME": "160001"
   },
   "agregats": {
     "ben": [
-      68,
-      60
+      70,
+      62
     ],
     "prs": [
-      90,
-      72
+      92,
+      76
     ],
     "mco": [
-      92,
-      83
+      37,
+      34
     ],
     "ssr": [
       0,
@@ -51,19 +51,19 @@
       0
     ],
     "imb": [
-      16,
-      16
+      11,
+      9
     ],
-    "dcd": 29,
-    "mcoDcd": 1,
+    "dcd": 0,
+    "mcoDcd": 0,
     "dp": [
       [
         "S060",
-        61
+        26
       ],
       [
         "K350",
-        31
+        11
       ]
     ]
   }

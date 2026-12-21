@@ -1776,6 +1776,14 @@ ENG.qcm=function(box,st){
 };
 
 /* --- FILTRE : table + chips SQL --- */
+/* Comparaison d'une ligne a un filtre. band:true = filtre par TRANCHE de dix ans :
+   c'est ainsi qu'un analyste interroge une annee de naissance, et c'est ce qui empeche
+   un critere unique d'isoler quelqu'un dans un petit effectif. */
+function cabDec(y){return Math.floor((+y||0)/10)*10;}
+function filMatch(f,r){
+  if(f.band)return cabDec(r[f.k])===cabDec(f.v);
+  return String(r[f.k])===String(f.v);
+}
 ENG.filtre=function(box,st){
   box.appendChild(el("div","q",st.brief));
   const on=new Set();
@@ -1807,7 +1815,7 @@ ENG.filtre=function(box,st){
 
   function remaining(){
     const act=st.filters.filter(f=>on.has(f.id));
-    return st.rows.filter(r=>act.every(f=>String(r[f.k])===String(f.v)));
+    return st.rows.filter(r=>act.every(f=>filMatch(f,r)));
   }
   function clues(){
     const list=(st.clues||[]).filter(c=>!c.hidden||revealed);
@@ -2081,7 +2089,7 @@ function cabUnion(iv){
 }
 function cabLabel(k,v){
   if(k==="BEN_SEX_COD")return v===1?"C'est un homme":(v===2?"C'est une femme":"Son sexe n'est pas renseigné");
-  if(k==="BEN_NAI_ANN")return v===1600?"Son année de naissance est manquante (1600)":"Il est né en "+v;
+  if(k==="BEN_NAI_ANN")return v===1600?"Son année de naissance est manquante (1600)":"Il est né dans les années "+cabDec(v);
   if(k==="BEN_RES_DPT")return "Il réside dans le département "+v;
   if(k==="BEN_CDI_NIR")return v==="00"?"Son identifiant est certifié par l'INSEE":"Son identifiant est provisoire ("+v+")";
   if(k==="BEN_CMU_TOP")return v===1?"Il bénéficie de la C2S":"Il n'a pas la C2S";
@@ -2089,7 +2097,10 @@ function cabLabel(k,v){
   if(k==="BEN_DCD_AME")return v==="160001"?"Aucun décès connu à la date de l'extraction":"Il est décédé ("+v+")";
   return k+" = "+v;
 }
-function cabSql(k,v){return k+(typeof v==="number"?" = "+v:" = '"+v+"'");}
+function cabSql(k,v){
+  if(k==="BEN_NAI_ANN"&&+v!==1600)return "BEN_NAI_ANN BETWEEN "+cabDec(v)+" AND "+(cabDec(v)+9);
+  return k+(typeof v==="number"?" = "+v:" = '"+v+"'");
+}
 function sceneCabinet(){
   let o='<svg viewBox="0 0 564 308" width="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;background:#0b0d1a">';
   o+='<rect width="564" height="308" fill="#12152a"/><rect y="200" width="564" height="108" fill="#1b1f38"/>';
@@ -2111,8 +2122,9 @@ function sceneCabinet(){
 /* ---- construction des épreuves à partir du dossier ---- */
 function cabFiltre(P){
   const b=P.pz.ben;
+  const M=(k,v,r)=>filMatch({k,v,band:k==="BEN_NAI_ANN"&&+v!==1600},r);
   const keep=P.pool.filter(r=>r.BEN_NIR_PSA===b.BEN_NIR_PSA||
-    CCOLS.some(k=>k!=="BEN_NIR_PSA"&&k!=="BEN_RNG_GEM"&&String(r[k])!==String(b[k])));
+    CCOLS.some(k=>k!=="BEN_NIR_PSA"&&k!=="BEN_RNG_GEM"&&!M(k,b[k],r)));
   if(!keep.length)return null;
   const rows=[Object.assign({id:1},b)].concat(keep.map((r,i)=>Object.assign({id:i+2},r)));
   let live=rows.slice();
@@ -2120,11 +2132,11 @@ function cabFiltre(P){
   const need=[];
   while(live.length>1&&avail.length){
     let best=0,bi=-1;
-    avail.forEach((c,i)=>{const cut=live.length-live.filter(r=>String(r[c.k])===String(c.v)).length;
+    avail.forEach((c,i)=>{const cut=live.length-live.filter(r=>M(c.k,c.v,r)).length;
       if(cut>best){best=cut;bi=i;}});
     if(bi<0)break;
     const c=avail.splice(bi,1)[0];need.push(c);
-    live=live.filter(r=>String(r[c.k])===String(c.v));
+    live=live.filter(r=>M(c.k,c.v,r));
   }
   let near=null;
   if(live.length>1){
@@ -2136,19 +2148,20 @@ function cabFiltre(P){
   if(live.length!==1||!need.length)return null;
   const filters=[],clues=[],ids=[];
   need.forEach((c,i)=>{const id="n"+i;ids.push(id);
-    filters.push({id,sql:cabSql(c.k,c.v),k:c.k,v:c.v});
+    filters.push({id,sql:cabSql(c.k,c.v),k:c.k,v:c.v,band:c.k==="BEN_NAI_ANN"&&+c.v!==1600});
     clues.push({f:id,t:cabLabel(c.k,c.v),hidden:!!near&&c.k==="BEN_RNG_GEM"});});
   let d=0;
   ["BEN_SEX_COD","BEN_RES_DPT","BEN_CDI_NIR","BEN_NAI_ANN"].forEach(k=>{
     if(d>=3)return;
-    const o=rows.find(r=>String(r[k])!==String(b[k]));
-    if(o){filters.push({id:"d"+d,sql:cabSql(k,o[k]),k,v:o[k]});d++;}});
+    const o=rows.find(r=>!M(k,b[k],r));
+    if(o){filters.push({id:"d"+d,sql:cabSql(k,o[k]),k,v:o[k],
+      band:k==="BEN_NAI_ANN"&&+o[k]!==1600});d++;}});
   const seul=need.length<2;
   return {type:"filtre",sprite:"nul",
     brief:"Le dossier ne nomme personne : il décrit. Voici "+rows.length+" lignes du référentiel de <b>votre</b> ville. Réduisez-les à une seule.",
     cols:CCOLS,rows,filters:cabShuf(filters),need:ids,clues,target:[1],near,
     win:"Ligne unique. Le Patient Zéro de votre ville porte l'identifiant <code>"+b.BEN_NIR_PSA+"</code>, rang "+b.BEN_RNG_GEM+". Tout le reste du dossier parle de lui."
-      +(seul?" <br><br><b>Et remarquez ce qui vient de se passer : un seul critère a suffi.</b> Votre ville est trop petite pour que "
+      +(seul?" <br><br><b>Et remarquez ce qui vient de se passer : un seul critère a suffi</b>, alors même que l'année de naissance n'était offerte que par tranche de dix ans. Votre ville est trop petite pour que "
         +cabLabel(need[0].k,need[0].v).toLowerCase()+" désigne plusieurs personnes. C'est exactement le risque de ré-identification "
         +"dans les petits effectifs : aucune de ces variables n'identifie personne à l'échelle de la France, mais sur une commune "
         +"de trois cents habitants, « né en "+(b.BEN_NAI_ANN||"?")+" » peut ne viser qu'un seul assuré. D'où la règle de "

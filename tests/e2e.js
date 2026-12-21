@@ -42,8 +42,13 @@ async function watch(page, label, sink) {
   ok(await city.evaluate(() => G.build.length === 4), "ville de départ : 4 bâtiments");
   ok(await city.evaluate(() => Object.keys(G.tables).length === 12), "12 tables déclarées");
 
-  await city.click("#cstart");
-  await city.click("#cfast"); await city.click("#cfast");   // vitesse ×4
+  /* Une mission peut s'accomplir des la premiere seconde et ouvrir sa fiche par-dessus les
+     commandes : on referme ce qui traine avant de cliquer. */
+  const ferme = async pg => pg.evaluate(() => {
+    const sh = document.getElementById("sheet"); if (sh) sh.hidden = true; });
+  await ferme(city);
+  await city.evaluate(() => ["cstart", "cfast", "cfast"]
+    .forEach(id => document.getElementById(id).click()));   // vitesse ×4
   ok(await city.evaluate(() => G.running === true), "simulation lancée");
 
   const t0 = Date.now();
@@ -117,6 +122,24 @@ async function watch(page, label, sink) {
   const ents = await gr.evaluate(() => DUN.ents.length);
   console.log(`  ${ents} épreuves bâties sur le dossier`);
   ok(ents >= 4 && ents <= 6, "entre 4 et 6 épreuves");
+
+  /* Le « qui est-ce ? » doit resister a un critere unique : c'est tout l'interet de
+     l'epreuve en seance. Le pool exporte par City est construit pour ca. */
+  const qui = await gr.evaluate(c => {
+    const F = cabFiltre(cabDecode(c));
+    if (!F) return null;
+    const vrais = F.filters.filter(f => F.need.includes(f.id));
+    return { n: F.need.length, rows: F.rows.length,
+             seul: vrais.some(f => F.rows.filter(r => filMatch(f, r)).length === 1),
+             annee: vrais.find(f => f.k === "BEN_NAI_ANN") };
+  }, code);
+  ok(qui !== null, "le dossier produit un « qui est-ce ? »");
+  console.log(`  ${qui.n} critères nécessaires sur ${qui.rows} lignes`);
+  ok(qui.n >= 2, "au moins deux critères nécessaires");
+  ok(qui.seul === false, "aucun critère ne suffit seul");
+  ok(qui.rows >= 12, "au moins 12 lignes à départager");
+  ok(!qui.annee || qui.annee.band === true,
+     "l'année de naissance n'est offerte que par tranche de dix ans");
   ok(await gr.isVisible("#dossier"), "le panneau dossier est affiché");
 
   const tabs = await gr.evaluate(() => {

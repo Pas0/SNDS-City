@@ -85,3 +85,39 @@ formation. Neuf affirmations du jeu étaient fausses ou inventées.
 
 ### Corrigé
 - Libellés résiduels : `T_HADaaGRP` (table non vérifiée) et le code de vaccination `1331`.
+
+## 0.7.0 — équilibrage
+
+Le « qui est-ce ? » du Cabinet était trop facile en séance : un seul critère isolait souvent
+le Patient Zéro, et l'épreuve tombait en quinze secondes. Trois leviers, mesurés sur
+des villes tirées au hasard.
+
+### Changé — difficulté du Cabinet
+- **L'année de naissance n'est plus offerte qu'en tranche de dix ans** (`BEN_NAI_ANN BETWEEN
+  1960 AND 1969`). C'est ainsi qu'un analyste interroge un âge, et aucun chip ne peut plus
+  isoler quelqu'un à lui seul. Nouveau comparateur `filMatch`, partagé par le moteur de filtre.
+- **Le pool de voisins est construit contre le joueur** : chaque critère est partagé par au
+  moins **deux** voisins, au lieu d'un. Un seul voisin ramenait la table à deux lignes et le
+  critère suivant finissait le travail.
+- **Pool de 11 à 15 voisins**, soit 16 lignes à départager.
+- Mesure sur onze villes : **2 à 3 critères nécessaires, jamais un seul** (avant : 1 à 2).
+  Cinq vérifications de bout en bout ancrent ce résultat.
+
+### Corrigé — mortalité de la ville
+La ville enterrait **un tiers de ses habitants en deux ans**, et la première cause de décès
+était l'accident de la route, loin devant toutes les maladies réunies. Un participant qui
+aurait calculé un taux sur ces données aurait obtenu n'importe quoi.
+- La mortalité dépend désormais de **l'âge et du temps écoulé**, une fois par jour simulé, et
+  non du nombre de déplacements (`mortalite(age)`, facteur `MORT_X` assumé).
+- Un contact géométrique entre une voiture et un piéton n'est plus un accident (8 %), et un
+  accident n'est presque jamais mortel (0,4 %) : il produit un passage aux urgences.
+- Décès à l'hôpital : 2,5 % → 0,6 % par séjour.
+- Résultat : **0,3 à 2,1 % par an** selon les parties, contre 0,9 % en France, et le domicile
+  redevient le premier lieu de décès.
+- Le panneau de l'analyste **affiche le taux de la ville à côté du taux réel** : une ville de
+  jeu n'est pas une population, et le support le dit plutôt que de le laisser croire.
+
+### Changé
+- Population cible 40 → 70, pour que le pool trouve des voisins qui se ressemblent.
+- `dossier()` renvoie son code, ce qui rend les tests et les mesures scriptables.
+- Fiche de la mission 2 : `1111` y était encore « consultation de généraliste ».
